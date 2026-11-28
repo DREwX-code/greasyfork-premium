@@ -2,7 +2,7 @@
 
 This roadmap highlights planned improvements and acknowledges ideas contributed by the community.
 
-**Last updated:** October 2026
+**Last updated:** November 2026
 
 ---
 
@@ -14,10 +14,6 @@ These ideas have been suggested by the community and may be implemented in futur
 
 - [ ] Optional interface element hiding
   - Hide selected interface sections such as the “How to install” block.
-- [ ] Code export utilities
-  - Copy or download script code.
-  - Download all previous versions together as a ZIP archive.
-- [ ] Enable full date and time display instead of abbreviated date formats.
 
 ### Reported by Spok (Greasy Fork Feedback)
 
@@ -58,6 +54,10 @@ The following features and fixes were implemented thanks to community feedback.
 - [x] Added a Full Dark theme option
 - [x] Added Favorites shortcuts to desktop and mobile user navigation
 - [x] Show `@grant` permissions for userscripts on script information pages
+- [x] Added code export tools in v1.4.2
+  - Copy or download the displayed code, or export all or selected versions as a ZIP archive.
+- [x] Added customizable date formats in v1.4.2
+  - Choose a short date, a full date, or a full date with time separately for creation and update dates.
 
 ### Suggested by MUSTAFA HAKAN (Greasy Fork Feedback)
 
