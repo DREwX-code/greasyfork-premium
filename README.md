@@ -80,8 +80,13 @@ Designed to improve your daily workflow while keeping Greasy Fork familiar and l
 - Personal notes attached to scripts
 - Script permissions viewer for `@grant` declarations
 - Redesigned favorites management (faster, cleaner, more intuitive)
-- Direct install button without opening the script page
+- Open userscript installation links in a new tab directly from script cards
 - Expandable script details directly from script cards
+
+### 👤 Author Previews
+
+- Hover over an author's name to see their bio, profile badges, script count, and daily and total installs
+- Open the message or report form directly from the preview
 
 ### 📝 Personal Notes
 
@@ -95,6 +100,7 @@ Designed to improve your daily workflow while keeping Greasy Fork familiar and l
 - Classic, Full Dark, and Chalkboard theme styles, with Light, System, and Dark modes
 - Automatic light/dark theme switching based on your operating system
 - Compact, Comfortable, and Detailed interface density modes
+- Choose separate formats for creation and update dates, with or without the time
 - Optional wide desktop layout that expands script pages or all content pages to 97% width, with optional header inclusion
 - Modernized interface with cleaner layouts and improved visual hierarchy
 - Interface translations across 47 supported languages
@@ -113,7 +119,7 @@ Designed to improve your daily workflow while keeping Greasy Fork familiar and l
 
 - Modern image lightbox
 - Zoom support on desktop and mobile
-- Improved image viewing inside script pages
+- Download images, copy their links, or copy the images directly where supported
 
 ### ✍️ Editor Enhancements
 
@@ -127,11 +133,13 @@ Designed to improve your daily workflow while keeping Greasy Fork familiar and l
        width="100%">
 </p>
 
-### 💻 Code Readability
+### 💻 Code Viewer & Tools
 
-- Improved code block rendering
 - Syntax highlighting via **Highlight.js**
-- Better readability for scripts and snippets
+- Search within source code with options for case-sensitive matching and full-line highlighting
+- Adjust the font size and switch between published versions without reloading the page
+- Copy the displayed code, download it with your preferred file extension, or export selected versions as a ZIP
+- Check JavaScript syntax locally and inspect declared permissions and dependencies
 
 ---
 
@@ -218,6 +226,9 @@ Several community-requested features have already been implemented, including:
 - Personal notes for scripts
 - Automatic system theme support
 - Profile website link overflow fixes
+- Configurable wide desktop layout
+- Customizable date and time formats
+- Code copying and export tools
 - Various interface and usability improvements
 
 Have an idea or suggestion? Feel free to share it on **[GitHub Discussions](https://github.com/DREwX-code/greasyfork-premium/discussions)**.
