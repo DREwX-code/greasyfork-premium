@@ -6,6 +6,33 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ---
 
+## [1.4.2] - 2026-11-28
+
+### Added
+
+- Source search with optional case matching and whole-line highlighting
+- Adjustable code font size and in-page switching between published versions
+- Source copying, downloads with a choice of file extension, and ZIP export of any or all available versions
+- Local JavaScript syntax checks and an overview of declared permissions and dependencies
+- Author previews with bios, badges, script counts, install statistics, and shortcuts for messaging and reporting
+- Independent display formats for creation and update dates, including full dates with or without the time
+- Lightbox controls to download an image, copy its link, or copy the image where browser clipboard support allows
+
+### Improved
+
+- Softer header shadows and subtler script action buttons across Classic, Full Dark, and Chalkboard
+- Better table contrast in Full Dark and Chalkboard, plus clearer notes and light-mode pagination in Chalkboard
+- Icon-only installation control on script cards that opens userscript installation links in a new tab
+- Script icons in the favorites editor and tighter spacing between Notes and Favorites on mobile
+
+### Fixed
+
+- Horizontal overflow caused by the mobile sidebar toggle and code toolbar menus
+- Script details close button drifting while scrolling
+- Misaligned notification count badge
+
+---
+
 ## [1.4.1] - 2026-10-11
 
 ### Added
