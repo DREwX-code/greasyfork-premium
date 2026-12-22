@@ -1,6 +1,6 @@
 # Code of Conduct
 
-Everyone is welcome to contribute to Greasy Fork Premium. This code applies to all project spaces, including issues, pull requests, discussions and Greasy Fork feedback.
+Everyone is welcome to contribute to GreasyFork Premium. This code applies to all project spaces, including issues, pull requests, discussions and Greasy Fork feedback.
 
 ## Community Guidelines
 
