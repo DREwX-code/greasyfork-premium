@@ -101,7 +101,7 @@
 
 // @icon         https://raw.githubusercontent.com/DREwX-code/greasyfork-premium/refs/heads/main/assets/icon/logo-greasyfork-premium.png
 // @namespace    https://github.com/DREwX-code/greasyfork-premium
-// @version      1.4.3-beta.2
+// @version      1.4.3-beta.3
 // @author       Dℝ∃wX
 // @copyright    2026 DℝᴇwX
 // @license      Apache-2.0
@@ -220,7 +220,7 @@ License: MIT
         const browser = [info?.platform?.browserName, info?.platform?.browserVersion].filter(Boolean).join(' ');
         return [
             'GreasyFork Premium — dependency error',
-            `Script version: ${info?.script?.version || '1.4.0 (metadata unavailable)'}`,
+            `Script version: ${info?.script?.version || 'Unknown (metadata unavailable)'}`,
             `Browser: ${browser || navigator.userAgent || 'Unavailable'}`,
             `Userscript manager: ${[info?.scriptHandler, info?.version].filter(Boolean).join(' ') || 'Unavailable'}`,
             '',
@@ -845,14 +845,17 @@ License: MIT
         window.addEventListener('load', unlock, { once: true });
     };
 
+    // Keep Classic colors when the site stylesheet loads after document-start.
+    const scopeClassicPalette = (css) => css.replaceAll(':root {', ':root[data-theme] {');
+
     const lightThemeStyle = document.createElement('style');
     lightThemeStyle.id = THEME_STYLE_ID;
-    lightThemeStyle.textContent = LIGHT_CSS;
+    lightThemeStyle.textContent = scopeClassicPalette(LIGHT_CSS);
     appendStyle(lightThemeStyle);
 
     const darkThemeStyle = document.createElement('style');
     darkThemeStyle.id = DARK_THEME_STYLE_ID;
-    darkThemeStyle.textContent = DARK_CSS;
+    darkThemeStyle.textContent = scopeClassicPalette(DARK_CSS);
     appendStyle(darkThemeStyle);
 
     const fullDarkThemeStyle = document.createElement('style');
@@ -864,6 +867,52 @@ License: MIT
     chalkboardThemeStyle.id = CHALKBOARD_THEME_STYLE_ID;
     chalkboardThemeStyle.textContent = CHALKBOARD_CSS;
     appendStyle(chalkboardThemeStyle);
+
+    if (HAS_BASE_THEME) {
+        const siteStyle = document.createElement('style');
+        siteStyle.textContent = `
+            #main-header[data-gfplus-frost] { touch-action: pan-y pinch-zoom; }
+            :is(#library-search, #user-search, #code-search) > h2 {
+                grid-column: 1 / -1;
+            }
+            .user-text-attachments a, .common-source-match :is(h4, h5) {
+                overflow-wrap: anywhere;
+            }
+            .common-source-comparison-columns > * {
+                min-width: 0;
+            }
+            html[data-theme] dd.script-list-ratings span.good-rating-count {
+                color: var(--rating-icon-good-color) !important;
+            }
+            html[data-theme] dd.script-list-ratings span.ok-rating-count {
+                color: var(--rating-icon-ok-color) !important;
+            }
+            html[data-theme] dd.script-list-ratings span.bad-rating-count {
+                color: var(--rating-icon-bad-color) !important;
+            }
+            :is(#nav-user-info, #gf-mobile-user-actions) form.inline-form:has(> .sign-out-button) {
+                display: inline-flex;
+                margin: 0;
+            }
+            :is(#nav-user-info, #gf-mobile-user-actions) .sign-out-button.gf-user-icon {
+                min-height: 0;
+                margin: 0;
+                padding: 0;
+                box-sizing: content-box;
+                background: transparent;
+                border: 1px solid transparent;
+                box-shadow: none;
+            }
+            :is(#nav-user-info, #gf-mobile-user-actions) .sign-out-button.gf-user-icon:hover {
+                background: color-mix(in srgb, var(--overall-text-color-icon) 12%, transparent);
+            }
+            :is(#nav-user-info, #gf-mobile-user-actions) .gf-user-icon:focus-visible {
+                outline: 2px solid var(--overall-text-color-icon);
+                outline-offset: 2px;
+            }
+        `;
+        appendStyle(siteStyle);
+    }
 
     // Cloudflare verification pages use their own markup and may inherit the active theme.
     const challengeContrastStyle = document.createElement('style');
@@ -980,6 +1029,13 @@ License: MIT
     }
 
     .gf-script-extra-wrapper { grid-column: 1 / -1; min-width: 0; }
+    .gf-script-detail-placeholder,
+    .gf-script-detail-button.gf-script-detail-floating {
+        width: 2.2rem;
+        height: 2.2rem;
+        min-width: 0;
+        box-sizing: border-box;
+    }
     .gf-script-detail-placeholder { display: inline-block; flex: none; }
     .gf-script-detail-button.gf-script-detail-floating {
         position: fixed;
@@ -1054,12 +1110,52 @@ License: MIT
             justify-self: end;
             justify-content: flex-end;
         }
-        .sidebarred > .sidebar, .sidebarred .open-sidebar {
-            touch-action: pan-y;
+        main.width-constraint:has(> .sidebarred > .sidebar) {
+            margin-inline: auto;
         }
-        .sidebarred .open-sidebar.sidebar-collapsed {
+        main.width-constraint > .sidebarred:has(> .sidebar) {
+            margin-inline: min(0px, calc(50% - 50vw));
+        }
+        .script-list .gf-script-extra-info {
+            overflow-wrap: anywhere;
+            overflow-x: auto;
+        }
+        .gf-script-detail-button.gf-script-detail-floating {
+            z-index: 38;
+        }
+        .sidebarred:has(> .sidebar) {
+            overflow-x: clip;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+        }
+        .sidebarred > :is(.sidebarred-main-content, .sidebar, .open-sidebar) {
+            grid-area: 1 / 1;
+        }
+        .sidebarred > .open-sidebar {
+            float: none;
+            place-self: start end;
+            margin: 0;
+        }
+        .sidebarred > .sidebarred-main-content {
+            min-width: 0;
+            max-width: 100%;
+        }
+        .sidebarred > .sidebar, .sidebarred .open-sidebar {
+            position: sticky;
+            top: .75rem;
             right: 0;
             margin-right: 0;
+            will-change: transform;
+            touch-action: pan-y pinch-zoom;
+        }
+        .sidebarred > .sidebar {
+            place-self: start end;
+            max-width: calc(100% - 3.5em - 2px);
+            overscroll-behavior-y: auto;
+        }
+        .sidebarred .open-sidebar.sidebar-collapsed {
+            position: sticky;
+            right: 0;
         }
         .sidebarred > .sidebar[data-gfplus-swipe-active] {
             transform: translate3d(var(--gfplus-sidebar-swipe-x, 0px), 0, 0);
@@ -1326,13 +1422,13 @@ License: MIT
     }
 
     html[data-gfplus-density="compact"] .script-list .gf-script-install-button,
-    html[data-gfplus-density="compact"] .script-list .gf-script-detail-button,
+    html[data-gfplus-density="compact"] :is(.gf-script-detail-button, .gf-script-detail-placeholder),
     html[data-gfplus-density="compact"] .script-list .gf-script-note-button {
         height: 1.9rem;
     }
 
     html[data-gfplus-density="compact"] .script-list .gf-script-install-button,
-    html[data-gfplus-density="compact"] .script-list .gf-script-detail-button,
+    html[data-gfplus-density="compact"] :is(.gf-script-detail-button, .gf-script-detail-placeholder),
     html[data-gfplus-density="compact"] .script-list .gf-script-note-button {
         width: 1.9rem;
         min-width: 1.9rem;
@@ -1653,7 +1749,8 @@ License: MIT
         const modestDevice = navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4;
         const flakes = [];
         let pointer = null;
-        const clearPointer = () => { pointer = null; };
+        let touch = null;
+        const clearPointer = () => { pointer = touch = null; };
         const turn = Math.PI * 2;
         let width = 0, height = 0, time = 0;
         let frame = 0, last = 0, slowFrames = 0, removal = 0;
@@ -1661,6 +1758,7 @@ License: MIT
         let color, contrast;
 
         const resize = () => {
+            viewportDirty = false;
             width = Math.max(1, window.innerWidth);
             height = Math.max(1, window.innerHeight);
             const area = Math.max(1, width * height);
@@ -1694,32 +1792,52 @@ License: MIT
         const powder = [];
         const cleared = [];
         let layoutDirty = true;
+        let viewportDirty = false;
         let chalk, dark;
 
-        const textureBank = (bank, growth) => {
-            const { strip, width: w, base, pixels } = bank;
-            const scale = strip.width / w;
-            const data = pixels.data;
+        const buildRidge = (w, columns) => {
+            const scale = columns / w;
+            const heights = new Float32Array(columns);
+            const slopes = new Float32Array(columns);
             const ridge = x => {
                 const edge = Math.min(1, x / 22, (w - x) / 22);
                 const waves = 5.3 + 1.45 * Math.sin(x / 56) + 1.1 * Math.cos(x / 24 + .7)
                     + .42 * Math.sin(x / 9) + .13 * Math.cos(x / 3.6);
                 return waves * Math.sqrt(edge * (2 - edge));
             };
-            data.fill(0);
-            for (let col = 0; col < strip.width; col++) {
+            for (let col = 0; col < columns; col++) {
                 const x = (col + .5) / scale;
                 const height = ridge(x);
-                const slope = ridge(Math.min(w, x + 1)) - height;
-                let local = growth;
-                for (const mark of cleared) {
-                    const d = Math.abs(x - mark.position * w);
-                    if (d >= 60) continue;
-                    const t = Math.max(0, (d - 26) / 34);
-                    local = Math.min(local, mark.fill + (1 - mark.fill) * t * t * (3 - 2 * t));
+                heights[col] = height * scale;
+                slopes[col] = ridge(Math.min(w, x + 1)) - height;
+            }
+            return { heights, slopes };
+        };
+
+        const textureBank = (bank, growth, left, right) => {
+            const { strip, width: w, base, pixels, heights, slopes, levels } = bank;
+            const scale = strip.width / w;
+            const data = pixels.data;
+            const start = Math.max(0, Math.floor(left * scale));
+            const end = Math.min(strip.width, Math.ceil(right * scale));
+            levels.fill(growth, start, end);
+            for (const mark of cleared) {
+                const center = mark.position * w;
+                const first = Math.max(start, Math.floor((center - 60) * scale));
+                const limit = Math.min(end, Math.ceil((center + 60) * scale));
+                for (let col = first; col < limit; col++) {
+                    const d = Math.abs((col + .5) / scale - center);
+                    const t = Math.min(1, Math.max(0, (d - 26) / 34));
+                    levels[col] = Math.min(levels[col], mark.fill + (1 - mark.fill) * t * t * (3 - 2 * t));
                 }
+            }
+            for (let row = 0; row < base; row++) {
+                data.fill(0, (row * strip.width + start) * 4, (row * strip.width + end) * 4);
+            }
+            for (let col = start; col < end; col++) {
+                const slope = slopes[col];
                 let state = Math.imul(col + 17, 2654435761);
-                const top = base - height * local * scale;
+                const top = base - heights[col] * levels[col];
                 const bottom = base;
                 const thickness = bottom - top;
                 for (let row = Math.ceil(bottom) - 1; row >= Math.floor(top); row--) {
@@ -1736,7 +1854,7 @@ License: MIT
                     data[i + 3] = 255 * coverage;
                 }
             }
-            bank.context.putImageData(pixels, 0, 0);
+            bank.context.putImageData(pixels, 0, 0, start, 0, end - start, base);
         };
 
         const measureBank = () => {
@@ -1762,7 +1880,10 @@ License: MIT
             const context = strip.getContext('2d');
             if (!context) return;
             const pixels = context.createImageData(strip.width, base);
-            bank = { x, y: top, width: w, height: 8.5, strip, context, base, pixels };
+            bank = {
+                x, y: top, width: w, height: 8.5, strip, context, base, pixels,
+                levels: new Float32Array(strip.width), ...buildRidge(w, strip.width)
+            };
             drifts.replaceChildren(strip);
         };
 
@@ -1770,34 +1891,23 @@ License: MIT
             if (layoutDirty) measureBank();
             if (!bank) return;
             const step = motion.matches ? 100 : Math.min(100, Math.round((time + 17) * 100 / 24));
-            let dirty = bank.step !== step;
+            let left = bank.step === step ? bank.width : 0;
+            let right = bank.step === step ? 0 : bank.width;
             bank.step = step;
             for (let i = cleared.length - 1; i >= 0; i--) {
                 const mark = cleared[i];
                 const fill = Math.min(1, Math.max(0, Math.round((time - mark.at - 3) * 100 / 24) / 100));
-                if (mark.fill !== fill) dirty = true;
+                if (mark.fill === fill) continue;
+                const center = mark.position * bank.width;
+                left = Math.min(left, center - 60);
+                right = Math.max(right, center + 60);
                 mark.fill = fill;
                 if (fill === 1) cleared.splice(i, 1);
             }
-            if (dirty) textureBank(bank, step / 100);
+            if (right > left) textureBank(bank, step / 100, left, right);
         };
 
-        const brushSnow = (event) => {
-            if (!snowEnabled || document.hidden || !event.isPrimary) return;
-            if (event.type === 'pointermove' && (motion.matches || event.pointerType === 'touch' ||
-                (!event.movementX && !event.movementY))) return;
-            if (event.pointerType === 'touch' && event.type !== 'pointerup') return;
-            if (event.pointerType !== 'touch' && event.type === 'pointerup') return;
-            if (event.pointerType === 'mouse' && !motion.matches) {
-                pointer = { x: event.clientX, y: event.clientY, moved: performance.now() };
-            }
-            if (event.target.closest?.('#site-nav, #gf-theme-switch, #mobile-nav')) return;
-            const reach = event.pointerType === 'touch' ? 12 : 3;
-            const offsetX = event.pageX - event.clientX;
-            const offsetY = event.pageY - event.clientY;
-            if (!bank || event.pageX < bank.x - reach || event.pageX > bank.x + bank.width + reach ||
-                event.pageY < bank.y - bank.height - reach || event.pageY > bank.y + reach) return;
-            const center = Math.max(0, Math.min(bank.width, event.pageX - bank.x));
+        const scatterSnow = (center, offsetX, offsetY, sweep) => {
             const position = center / bank.width;
             const nearby = cleared.find(mark => Math.abs(mark.position * bank.width - center) < 24);
             if (nearby && time - nearby.at < 7) return;
@@ -1806,23 +1916,52 @@ License: MIT
             const volume = span * bank.height * Math.min(bank.step / 100, nearby?.fill ?? 1);
             if (nearby) cleared.splice(cleared.indexOf(nearby), 1);
             cleared.push({ position, at: time });
-            if (motion.matches) {
-                growBank();
-                return;
-            }
+            if (motion.matches) return;
             const amount = Math.max(2, Math.round(volume * density * (.011 + Math.random() * .024)));
             const impulse = .6 + Math.random() * .85;
-            const sweep = Math.max(-35, Math.min(35, event.movementX || 0));
 
             for (let i = 0; i < amount && powder.length < 100; i++) {
                 const x = bank.x + start + Math.random() * span;
                 powder.push({
                     x: x - offsetX, y: bank.y - offsetY - Math.random() * bank.height,
-                    vx: sweep + ((x - event.pageX) * .42 + Math.random() * 42 - 21) * impulse,
+                    vx: sweep + ((x - bank.x - center) * .42 + Math.random() * 42 - 21) * impulse,
                     vy: -Math.random() * 48 * impulse, radius: .55 + Math.random() ** 2 * 2.1,
                     life: .48 + Math.random() * .66
                 });
             }
+        };
+
+        const brushSnow = (event) => {
+            if (!snowEnabled || document.hidden || !event.isPrimary) return;
+            const finger = event.pointerType === 'touch';
+            if (finger && event.type === 'pointerdown') touch = { id: event.pointerId };
+            if (finger && touch?.id !== event.pointerId) return;
+            if (!finger && event.type === 'pointermove' && (motion.matches ||
+                (!event.movementX && !event.movementY))) return;
+            if (event.pointerType === 'mouse' && !motion.matches) {
+                pointer = { x: event.clientX, y: event.clientY };
+            }
+            if (!bank || event.target.closest?.('#site-nav, #gf-theme-switch, #mobile-nav')) return;
+            const reach = finger ? 12 : 3;
+            if (event.pageX < bank.x - reach || event.pageX > bank.x + bank.width + reach ||
+                event.pageY < bank.y - bank.height - reach || event.pageY > bank.y + reach) {
+                if (finger) touch.center = undefined;
+                return;
+            }
+            const center = Math.max(0, Math.min(bank.width, event.pageX - bank.x));
+            const previous = finger ? touch.center ?? center : center;
+            if (finger) touch.center = center;
+            const delta = center - previous;
+            const sweep = Math.max(-35, Math.min(35, finger ? delta : event.movementX || 0));
+            const steps = Math.max(1, Math.ceil(Math.abs(delta) / 24));
+            for (let i = 1; i <= steps; i++) {
+                scatterSnow(previous + delta * i / steps, event.pageX - event.clientX,
+                    event.pageY - event.clientY, sweep);
+            }
+            if (motion.matches) growBank();
+        };
+        const endBrush = (event) => {
+            if (touch?.id === event.pointerId) touch = null;
         };
 
         const paintPowder = (dt) => {
@@ -1916,14 +2055,14 @@ License: MIT
         const tick = (now) => {
             frame = requestAnimationFrame(tick);
             const elapsed = now - last;
-            const interacting = pointer && now - pointer.moved < 500 && !modestDevice && density === 1;
-            if (last && elapsed < (interacting ? 16 : 32)) return;
+            if (last && elapsed < 1000 / 60 - 1) return;
             slowFrames = elapsed > 55 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
             if (slowFrames >= 15 && density > .4) {
                 density = Math.max(.4, density * .75);
-                resize();
+                viewportDirty = true;
                 slowFrames = 0;
             }
+            if (viewportDirty) resize();
             paint(last ? Math.min(elapsed, 80) / 1000 : 0);
             last = now;
         };
@@ -1940,6 +2079,14 @@ License: MIT
             drifts.style.transitionDuration = canvas.style.transitionDuration = motion.matches ? '0s' : '.45s';
             drifts.style.opacity = canvas.style.opacity = '1';
             if (!motion.matches) frame = requestAnimationFrame(tick);
+        };
+
+        const onViewportResize = () => {
+            if (document.hidden || !snowEnabled) return;
+            if (motion.matches) return refresh();
+            // Mobile address bars resize the viewport throughout a swipe.
+            viewportDirty = true;
+            if (width !== window.innerWidth || !layoutObserver) layoutDirty = true;
         };
 
         const updateColors = () => {
@@ -1965,12 +2112,14 @@ License: MIT
             document.removeEventListener('visibilitychange', onVisibility);
             layoutObserver?.disconnect();
             drifts.remove();
+            header?.removeAttribute('data-gfplus-frost');
             window.removeEventListener('blur', clearPointer);
             document.removeEventListener('pointerleave', clearPointer);
-            document.removeEventListener('pointerup', brushSnow, true);
+            document.removeEventListener('pointerup', endBrush, true);
+            document.removeEventListener('pointercancel', endBrush, true);
             document.removeEventListener('pointermove', brushSnow, true);
             document.removeEventListener('pointerdown', brushSnow, true);
-            window.removeEventListener('resize', refresh);
+            window.removeEventListener('resize', onViewportResize);
             canvas.remove();
             canvas.width = canvas.height = 0;
             snowLayer = null;
@@ -1978,14 +2127,16 @@ License: MIT
         const onVisibility = () => snowEnabled ? refresh() : dispose();
 
         document.body.append(drifts, canvas);
+        header?.setAttribute('data-gfplus-frost', '');
         window.addEventListener('blur', clearPointer);
         document.addEventListener('pointerleave', clearPointer);
         motion.addEventListener('change', refresh);
         document.addEventListener('visibilitychange', onVisibility);
-        document.addEventListener('pointerup', brushSnow, { passive: true, capture: true });
+        document.addEventListener('pointerup', endBrush, { passive: true, capture: true });
+        document.addEventListener('pointercancel', endBrush, { passive: true, capture: true });
         document.addEventListener('pointermove', brushSnow, { passive: true, capture: true });
         document.addEventListener('pointerdown', brushSnow, { passive: true, capture: true });
-        window.addEventListener('resize', refresh);
+        window.addEventListener('resize', onViewportResize);
         updateColors();
         return {
             updateColors,
@@ -2905,6 +3056,54 @@ License: MIT
         return true;
     };
 
+    const NAVIGATION_I18N = {
+        "en": { pageTop: "Go to the top of the page", pageBottom: "Go to the bottom of the page", moreNavigation: "More navigation options" },
+        "fr": { pageTop: "Aller en haut de la page", pageBottom: "Aller en bas de la page", moreNavigation: "Plus d’options de navigation" },
+        "es": { pageTop: "Ir al inicio de la página", pageBottom: "Ir al final de la página", moreNavigation: "Más opciones de navegación" },
+        "de": { pageTop: "Zum Seitenanfang", pageBottom: "Zum Seitenende", moreNavigation: "Weitere Navigationsoptionen" },
+        "it": { pageTop: "Vai all’inizio della pagina", pageBottom: "Vai alla fine della pagina", moreNavigation: "Altre opzioni di navigazione" },
+        "pt": { pageTop: "Ir para o início da página", pageBottom: "Ir para o fim da página", moreNavigation: "Mais opções de navegação" },
+        "ru": { pageTop: "Перейти в начало страницы", pageBottom: "Перейти в конец страницы", moreNavigation: "Дополнительные параметры навигации" },
+        "ja": { pageTop: "ページの先頭へ移動", pageBottom: "ページの末尾へ移動", moreNavigation: "その他のナビゲーション項目" },
+        "zh-CN": { pageTop: "转到页面顶部", pageBottom: "转到页面底部", moreNavigation: "更多导航选项" },
+        "zh-TW": { pageTop: "前往頁面頂端", pageBottom: "前往頁面底端", moreNavigation: "更多導覽選項" },
+        "ar": { pageTop: "الانتقال إلى أعلى الصفحة", pageBottom: "الانتقال إلى أسفل الصفحة", moreNavigation: "المزيد من خيارات التنقل" },
+        "hi": { pageTop: "पेज के शीर्ष पर जाएँ", pageBottom: "पेज के अंत में जाएँ", moreNavigation: "नेविगेशन के और विकल्प" },
+        "bn": { pageTop: "পৃষ্ঠার শুরুতে যান", pageBottom: "পৃষ্ঠার শেষে যান", moreNavigation: "আরও নেভিগেশন বিকল্প" },
+        "ur": { pageTop: "صفحے کے آغاز پر جائیں", pageBottom: "صفحے کے آخر میں جائیں", moreNavigation: "نیویگیشن کے مزید اختیارات" },
+        "ml": { pageTop: "പേജിന്റെ മുകളിലേക്ക് പോകുക", pageBottom: "പേജിന്റെ താഴേക്ക് പോകുക", moreNavigation: "കൂടുതൽ നാവിഗേഷൻ ഓപ്ഷനുകൾ" },
+        "ko": { pageTop: "페이지 맨 위로 이동", pageBottom: "페이지 맨 아래로 이동", moreNavigation: "추가 탐색 옵션" },
+        "tr": { pageTop: "Sayfanın başına git", pageBottom: "Sayfanın sonuna git", moreNavigation: "Diğer gezinme seçenekleri" },
+        "pl": { pageTop: "Przejdź na początek strony", pageBottom: "Przejdź na koniec strony", moreNavigation: "Więcej opcji nawigacji" },
+        "nl": { pageTop: "Ga naar de bovenkant van de pagina", pageBottom: "Ga naar de onderkant van de pagina", moreNavigation: "Meer navigatieopties" },
+        "sv": { pageTop: "Gå till sidans början", pageBottom: "Gå till sidans slut", moreNavigation: "Fler navigeringsalternativ" },
+        "ro": { pageTop: "Mergi la începutul paginii", pageBottom: "Mergi la sfârșitul paginii", moreNavigation: "Mai multe opțiuni de navigare" },
+        "vi": { pageTop: "Đi đến đầu trang", pageBottom: "Đi đến cuối trang", moreNavigation: "Thêm tùy chọn điều hướng" },
+        "id": { pageTop: "Ke bagian atas halaman", pageBottom: "Ke bagian bawah halaman", moreNavigation: "Opsi navigasi lainnya" },
+        "ms": { pageTop: "Pergi ke bahagian atas halaman", pageBottom: "Pergi ke bahagian bawah halaman", moreNavigation: "Lagi pilihan navigasi" },
+        "be": { pageTop: "Перайсці ў пачатак старонкі", pageBottom: "Перайсці ў канец старонкі", moreNavigation: "Дадатковыя параметры навігацыі" },
+        "nb": { pageTop: "Gå til toppen av siden", pageBottom: "Gå til bunnen av siden", moreNavigation: "Flere navigasjonsvalg" },
+        "bg": { pageTop: "Към началото на страницата", pageBottom: "Към края на страницата", moreNavigation: "Още опции за навигация" },
+        "hr": { pageTop: "Idi na vrh stranice", pageBottom: "Idi na dno stranice", moreNavigation: "Više mogućnosti navigacije" },
+        "cs": { pageTop: "Přejít na začátek stránky", pageBottom: "Přejít na konec stránky", moreNavigation: "Další možnosti navigace" },
+        "da": { pageTop: "Gå til toppen af siden", pageBottom: "Gå til bunden af siden", moreNavigation: "Flere navigationsmuligheder" },
+        "eo": { pageTop: "Iri al la komenco de la paĝo", pageBottom: "Iri al la fino de la paĝo", moreNavigation: "Pliaj navigaj opcioj" },
+        "fil": { pageTop: "Pumunta sa itaas ng pahina", pageBottom: "Pumunta sa ibaba ng pahina", moreNavigation: "Higit pang opsyon sa pag-navigate" },
+        "fi": { pageTop: "Siirry sivun alkuun", pageBottom: "Siirry sivun loppuun", moreNavigation: "Lisää siirtymisvaihtoehtoja" },
+        "ckb": { pageTop: "بڕۆ بۆ سەرەوەی پەڕەکە", pageBottom: "بڕۆ بۆ خوارەوەی پەڕەکە", moreNavigation: "هەڵبژاردەی زیاتری گەڕان" },
+        "ka": { pageTop: "გვერდის დასაწყისში გადასვლა", pageBottom: "გვერდის ბოლოში გადასვლა", moreNavigation: "ნავიგაციის დამატებითი პარამეტრები" },
+        "el": { pageTop: "Μετάβαση στην αρχή της σελίδας", pageBottom: "Μετάβαση στο τέλος της σελίδας", moreNavigation: "Περισσότερες επιλογές πλοήγησης" },
+        "he": { pageTop: "מעבר לראש הדף", pageBottom: "מעבר לתחתית הדף", moreNavigation: "אפשרויות ניווט נוספות" },
+        "hu": { pageTop: "Ugrás az oldal tetejére", pageBottom: "Ugrás az oldal aljára", moreNavigation: "További navigációs lehetőségek" },
+        "mr": { pageTop: "पृष्ठाच्या सुरुवातीला जा", pageBottom: "पृष्ठाच्या शेवटी जा", moreNavigation: "आणखी नेव्हिगेशन पर्याय" },
+        "ne": { pageTop: "पृष्ठको शीर्षमा जानुहोस्", pageBottom: "पृष्ठको अन्त्यमा जानुहोस्", moreNavigation: "थप नेभिगेसन विकल्पहरू" },
+        "sr": { pageTop: "Иди на врх странице", pageBottom: "Иди на дно странице", moreNavigation: "Више опција за навигацију" },
+        "sk": { pageTop: "Prejsť na začiatok stránky", pageBottom: "Prejsť na koniec stránky", moreNavigation: "Ďalšie možnosti navigácie" },
+        "ug": { pageTop: "بەتنىڭ بېشىغا يۆتكىلىش", pageBottom: "بەتنىڭ ئاخىرىغا يۆتكىلىش", moreNavigation: "تېخىمۇ كۆپ يولباشلاش تاللانمىلىرى" },
+        "uk": { pageTop: "Перейти на початок сторінки", pageBottom: "Перейти в кінець сторінки", moreNavigation: "Додаткові параметри навігації" },
+        "th": { pageTop: "ไปที่ด้านบนของหน้า", pageBottom: "ไปที่ด้านล่างของหน้า", moreNavigation: "ตัวเลือกการนำทางเพิ่มเติม" }
+    };
+
     const initMobileNavLayout = () => {
         const mobileNav = document.querySelector('#mobile-nav nav');
         if (!mobileNav) {
@@ -2938,6 +3137,7 @@ License: MIT
 
         const toggleButton = document.createElement('button');
         toggleButton.id = 'gf-mobile-primary-nav-toggle';
+        toggleButton.setAttribute('aria-label', getTranslation(NAVIGATION_I18N, getCurrentLocale()).moreNavigation);
         toggleButton.type = 'button';
         toggleButton.textContent = '+';
         toggleButton.setAttribute('aria-expanded', 'false');
@@ -2949,6 +3149,7 @@ License: MIT
 
         const secondaryNav = document.createElement('div');
         secondaryNav.id = 'gf-mobile-secondary-nav';
+        toggleButton.setAttribute('aria-controls', secondaryNav.id);
         secondaryNav.className = 'collapsed';
 
         const divider = document.createElement('div');
@@ -2986,7 +3187,8 @@ License: MIT
 
     const createSidebarScrollButton = (direction) => {
         const isTop = direction === 'top';
-        const label = isTop ? 'Aller en haut de la page' : 'Aller en bas de la page';
+        const labels = getTranslation(NAVIGATION_I18N, getCurrentLocale());
+        const label = isTop ? labels.pageTop : labels.pageBottom;
         const button = document.createElement('button');
         button.className = 'gf-sidebar-scroll-button';
         button.type = 'button';
@@ -3057,17 +3259,13 @@ License: MIT
     };
 
     const SIDEBAR_STICKY_GAP = 16;
-    const MOBILE_SIDEBAR_STUCK_CLASS = 'gfplus-mobile-sidebar-stuck';
+    const desktopSidebar = window.matchMedia('(min-width: 801px)');
     let smartSidebarItems = [];
     let smartSidebarFrame = 0;
-    let smartSidebarLastScrollY = window.scrollY;
+    let smartSidebarLastScrollY = 0;
     let smartSidebarResizeObserver = null;
-    let smartSidebarInitialized = false;
-    let mobileSidebarFrame = 0;
-    let mobileSidebarInitialized = false;
-    let mobileSidebarResizeObserver = null;
+    let smartSidebarNeedsMeasure = true;
     let mobileSidebarDragState = null;
-    let mobileSidebarPlaceholder = null;
     let mobileSidebarSuppressClickUntil = 0;
     let mobileSidebarCommitting = false;
     const MOBILE_SIDEBAR_DRAG_ACTIVATION_DISTANCE = 8;
@@ -3076,124 +3274,73 @@ License: MIT
     const clampSidebarTop = (value, min, max) => Math.max(min, Math.min(max, value));
 
     const updateSmartSidebarPositions = () => {
-        cancelAnimationFrame(smartSidebarFrame);
         smartSidebarFrame = 0;
+        if (!desktopSidebar.matches) return;
+
         const scrollY = window.scrollY;
-        const scrollDelta = scrollY - smartSidebarLastScrollY;
-        const desktop = window.matchMedia('(min-width: 801px)').matches;
+        const delta = scrollY - smartSidebarLastScrollY;
+        smartSidebarLastScrollY = scrollY;
+        if (smartSidebarNeedsMeasure || !smartSidebarResizeObserver) {
+            const viewportHeight = window.innerHeight;
+            smartSidebarItems.forEach((item) => {
+                const rect = item.sidebar.getBoundingClientRect();
+                item.minTop = Math.min(SIDEBAR_STICKY_GAP, viewportHeight - rect.height - SIDEBAR_STICKY_GAP);
+                item.initialTop = rect.top;
+            });
+            smartSidebarNeedsMeasure = false;
+        }
 
         smartSidebarItems.forEach((item) => {
-            const { sidebar } = item;
-            if (!desktop) {
-                sidebar.style.removeProperty('--gfplus-sidebar-sticky-top');
-                item.top = SIDEBAR_STICKY_GAP;
-                return;
-            }
-
-            const sidebarHeight = sidebar.offsetHeight;
-            const maxTop = SIDEBAR_STICKY_GAP;
-            const minTop = Math.min(maxTop, window.innerHeight - sidebarHeight - SIDEBAR_STICKY_GAP);
-
-            if (sidebarHeight <= window.innerHeight - (SIDEBAR_STICKY_GAP * 2)) {
-                item.top = maxTop;
-            } else if (!Number.isFinite(item.top)) {
-                item.top = clampSidebarTop(sidebar.getBoundingClientRect().top, minTop, maxTop);
-            } else {
-                item.top = clampSidebarTop(item.top - scrollDelta, minTop, maxTop);
-            }
-
-            sidebar.style.setProperty('--gfplus-sidebar-sticky-top', `${item.top}px`);
+            const next = item.top === null ? item.initialTop : item.top - delta;
+            const top = clampSidebarTop(next, item.minTop, SIDEBAR_STICKY_GAP);
+            if (top === item.top) return;
+            item.top = top;
+            // Keep the changing inset local instead of invalidating an inherited custom property.
+            item.sidebar.style.top = `${top}px`;
         });
-
-        smartSidebarLastScrollY = scrollY;
     };
 
     const scheduleSmartSidebarUpdate = () => {
-        if (smartSidebarFrame) {
-            return;
+        if (!smartSidebarFrame && desktopSidebar.matches) {
+            smartSidebarFrame = requestAnimationFrame(updateSmartSidebarPositions);
         }
-        smartSidebarFrame = requestAnimationFrame(updateSmartSidebarPositions);
+    };
+
+    const measureSmartSidebar = () => {
+        smartSidebarNeedsMeasure = true;
+        scheduleSmartSidebarUpdate();
+    };
+
+    const syncSidebarMode = () => {
+        if (desktopSidebar.matches) {
+            window.addEventListener('scroll', scheduleSmartSidebarUpdate, { passive: true });
+            smartSidebarLastScrollY = window.scrollY;
+            measureSmartSidebar();
+        } else {
+            window.removeEventListener('scroll', scheduleSmartSidebarUpdate);
+            smartSidebarItems.forEach((item) => {
+                if (item.top !== null) item.sidebar.style.top = item.originalTop;
+                item.top = null;
+            });
+        }
     };
 
     const initSmartSidebar = () => {
         const sidebars = Array.from(document.querySelectorAll('.sidebar'));
-        if (!sidebars.length) {
-            return;
-        }
+        if (!sidebars.length || smartSidebarItems.length) return;
 
         smartSidebarItems = sidebars.map((sidebar) => ({
             sidebar,
-            top: Number.NaN
+            originalTop: sidebar.style.top,
+            top: null
         }));
-        smartSidebarLastScrollY = window.scrollY;
-
-        if (!smartSidebarInitialized) {
-            window.addEventListener('scroll', updateSmartSidebarPositions, { passive: true });
-            window.addEventListener('resize', scheduleSmartSidebarUpdate, { passive: true });
-            smartSidebarInitialized = true;
-        }
-
+        desktopSidebar.addEventListener('change', syncSidebarMode);
+        window.addEventListener('resize', measureSmartSidebar, { passive: true });
         if (typeof ResizeObserver === 'function') {
-            if (smartSidebarResizeObserver) {
-                smartSidebarResizeObserver.disconnect();
-            }
-            smartSidebarResizeObserver = new ResizeObserver(scheduleSmartSidebarUpdate);
-            sidebars.forEach((sidebar) => smartSidebarResizeObserver.observe(sidebar));
+            smartSidebarResizeObserver = new ResizeObserver(measureSmartSidebar);
+            sidebars.forEach((sidebar) => smartSidebarResizeObserver.observe(sidebar, { box: 'border-box' }));
         }
-
-        scheduleSmartSidebarUpdate();
-    };
-
-    const updateMobileSidebarStickiness = () => {
-        cancelAnimationFrame(mobileSidebarFrame);
-        mobileSidebarFrame = 0;
-        const mobile = window.matchMedia('(max-width: 800px)').matches;
-        const anchor = document.querySelector('.sidebarred');
-        const panel = anchor?.querySelector('#listing-options-sidebar, .sidebar');
-        const openButton = anchor?.querySelector('.open-sidebar');
-        // During an opening drag the panel is visible, but the fixed button still
-        // needs its placeholder until the native control commits the new state.
-        const sidebarClosed = openButton?.classList.contains('sidebar-collapsed')
-            ?? panel?.classList.contains('collapsed') ?? true;
-
-        if (!mobile || !anchor || !panel) {
-            root.classList.remove(MOBILE_SIDEBAR_STUCK_CLASS);
-            if (mobileSidebarPlaceholder) {
-                mobileSidebarPlaceholder.style.display = 'none';
-            }
-            return;
-        }
-
-        const stuck = root.classList.contains(MOBILE_SIDEBAR_STUCK_CLASS);
-        const anchorTop = anchor.getBoundingClientRect().top + window.scrollY;
-        // Match the CSS .75rem fixed inset in both directions: no delayed release.
-        const stickyTop = (parseFloat(getComputedStyle(root).fontSize) || 16) * .75;
-        const shouldStick = window.scrollY + stickyTop >= anchorTop;
-
-        if (sidebarClosed && openButton && !mobileSidebarPlaceholder) {
-            mobileSidebarPlaceholder = document.createElement('span');
-            mobileSidebarPlaceholder.className = 'gfplus-mobile-sidebar-placeholder';
-            openButton.before(mobileSidebarPlaceholder);
-        }
-
-        if (mobileSidebarPlaceholder && openButton && sidebarClosed) {
-            const buttonStyle = getComputedStyle(openButton);
-            mobileSidebarPlaceholder.style.width = `${openButton.offsetWidth}px`;
-            mobileSidebarPlaceholder.style.height = `${openButton.offsetHeight}px`;
-            mobileSidebarPlaceholder.style.marginLeft = buttonStyle.marginLeft;
-            mobileSidebarPlaceholder.style.marginRight = buttonStyle.marginRight;
-            mobileSidebarPlaceholder.style.marginTop = buttonStyle.marginTop;
-            mobileSidebarPlaceholder.style.marginBottom = buttonStyle.marginBottom;
-            mobileSidebarPlaceholder.style.display = shouldStick ? 'block' : 'none';
-        } else if (mobileSidebarPlaceholder) {
-            mobileSidebarPlaceholder.style.display = 'none';
-        }
-
-        if (shouldStick === stuck) {
-            return;
-        }
-
-        root.classList.toggle(MOBILE_SIDEBAR_STUCK_CLASS, shouldStick);
+        syncSidebarMode();
     };
 
     const getMobileSidebarElements = () => {
@@ -3223,20 +3370,6 @@ License: MIT
         }
     };
 
-    const restoreMobileSidebarViewport = (state) => {
-        if (!state.horizontal) return;
-        updateMobileSidebarStickiness();
-        // Flush the final layout before restoring scroll anchoring.
-        state.panel.getBoundingClientRect();
-        window.scrollTo({ left: state.scrollX, top: state.scrollY, behavior: 'instant' });
-        if (state.overflowAnchor) {
-            root.style.setProperty('overflow-anchor', state.overflowAnchor, state.overflowAnchorPriority);
-        } else {
-            root.style.removeProperty('overflow-anchor');
-        }
-        updateMobileSidebarStickiness();
-    };
-
     const resetMobileSidebarDrag = () => {
         const state = mobileSidebarDragState;
         if (!state) return;
@@ -3244,7 +3377,6 @@ License: MIT
         if (state.startsClosed) state.panel.classList.add('collapsed');
         clearMobileSidebarDragStyles(state.panel);
         releaseMobileSidebarPointer(state);
-        restoreMobileSidebarViewport(state);
     };
 
     const settleMobileSidebar = (state, open) => {
@@ -3277,7 +3409,6 @@ License: MIT
                 panel.classList.add('collapsed');
             }
             clearMobileSidebarDragStyles(panel);
-            restoreMobileSidebarViewport(state);
         };
         panel.addEventListener('transitionend', finish);
         finishTimer = window.setTimeout(finish, 240);
@@ -3311,11 +3442,6 @@ License: MIT
                 return;
             }
             state.horizontal = true;
-            state.scrollX = window.scrollX;
-            state.scrollY = window.scrollY;
-            state.overflowAnchor = root.style.getPropertyValue('overflow-anchor');
-            state.overflowAnchorPriority = root.style.getPropertyPriority('overflow-anchor');
-            root.style.setProperty('overflow-anchor', 'none', 'important');
             clearMobileSidebarControlFocus(state.panel);
             state.captureTarget.setPointerCapture?.(state.pointerId);
         }
@@ -3362,7 +3488,19 @@ License: MIT
     };
 
     const bindMobileSidebarSwipe = () => {
-        const { panel, openButton } = getMobileSidebarElements();
+        const { anchor, panel, openButton } = getMobileSidebarElements();
+        const content = openButton?.parentElement;
+        if (HAS_BASE_THEME && panel && content?.matches('.sidebarred-main-content')
+            && content.parentElement === anchor && !openButton.hasAttribute('data-gfplus-swipe-bound')) {
+            // A sticky float still narrows adjacent lists, even when hidden.
+            const mobile = window.matchMedia('(max-width: 800px)');
+            const placeToggle = () => {
+                if (mobile.matches) content.before(openButton);
+                else if (openButton.parentElement !== content) content.prepend(openButton);
+            };
+            mobile.addEventListener('change', placeToggle);
+            placeToggle();
+        }
         [openButton, panel].filter(Boolean).forEach((target) => {
             if (target.getAttribute('data-gfplus-swipe-bound') === 'true') return;
             target.setAttribute('data-gfplus-swipe-bound', 'true');
@@ -3379,44 +3517,7 @@ License: MIT
                 if (event.target === mobileSidebarDragState?.captureTarget) cancel(event);
             });
             target.addEventListener('click', handleMobileSidebarClick, true);
-            // Native click/keyboard handlers update collapsed and ARIA state first.
-            target.addEventListener('click', scheduleMobileSidebarStickiness);
-            target.addEventListener('keydown', scheduleMobileSidebarStickiness);
         });
-    };
-
-    const scheduleMobileSidebarStickiness = () => {
-        if (mobileSidebarFrame) {
-            return;
-        }
-        mobileSidebarFrame = requestAnimationFrame(updateMobileSidebarStickiness);
-    };
-
-    const initMobileSidebarStickiness = () => {
-        if (!document.querySelector('.sidebarred .sidebar, .sidebarred .open-sidebar')) {
-            return;
-        }
-
-        if (!mobileSidebarInitialized) {
-            window.addEventListener('scroll', updateMobileSidebarStickiness, { passive: true });
-            window.addEventListener('resize', scheduleMobileSidebarStickiness, { passive: true });
-            mobileSidebarInitialized = true;
-        }
-
-        bindMobileSidebarSwipe();
-
-        if (typeof ResizeObserver === 'function') {
-            if (mobileSidebarResizeObserver) {
-                mobileSidebarResizeObserver.disconnect();
-            }
-
-            mobileSidebarResizeObserver = new ResizeObserver(scheduleMobileSidebarStickiness);
-            document.querySelectorAll('.sidebarred, .sidebarred .sidebar').forEach((element) => {
-                mobileSidebarResizeObserver.observe(element);
-            });
-        }
-
-        scheduleMobileSidebarStickiness();
     };
 
     const readSidebarGroupStates = () => {
@@ -3586,7 +3687,7 @@ License: MIT
                 updateSidebarGroupToggle(group, button, willCollapse);
                 saveSidebarGroupState(groupKey, willCollapse);
                 button.blur();
-                scheduleSmartSidebarUpdate();
+                measureSmartSidebar();
             });
 
             row.appendChild(button);
@@ -5179,7 +5280,7 @@ License: MIT
         controls.appendChild(actions); controls.setAttribute('data-gfplus-code-tools', 'done');
     };
 
-    // Script Logos
+    // Script logos
     const SCRIPT_LOGO_ATTR = 'data-gfplus-logo';
     const SCRIPT_TITLE_CONTENT_CLASS = 'gf-script-title-content';
     const scriptMetadataCache = new Map();
@@ -5605,7 +5706,7 @@ License: MIT
         scriptLogoObserver.observe(document.body, { childList: true, subtree: true });
     };
 
-    // Script Cards And Detail Actions
+    // Script cards and detail actions
     const SCRIPT_CARD_ACTIONS_ATTR = 'data-gfplus-actions';
     const SCRIPT_DETAIL_ACTIONS_ATTR = 'data-gfplus-detail-actions';
     const SCRIPT_DETAIL_ACTIONS_CONTAINER_ID = 'gfplus-script-detail-actions';
@@ -6851,12 +6952,14 @@ License: MIT
             detailButton.setAttribute('aria-label', shouldOpen ? i18n.hideDetails : i18n.showDetails);
 
             if (shouldOpen) {
+                const sidebarToggle = panel.closest('.sidebarred')?.querySelector('.open-sidebar');
                 let placeholder = null;
                 let frame = 0;
                 const restoreToActions = () => {
                     if (!placeholder) return;
                     detailButton.classList.remove('gf-script-detail-floating');
-                    ['left', 'top', 'width', 'height'].forEach((property) => detailButton.style.removeProperty(property));
+                    detailButton.style.removeProperty('left');
+                    detailButton.style.removeProperty('top');
                     placeholder.replaceWith(detailButton);
                     placeholder = null;
                 };
@@ -6875,28 +6978,30 @@ License: MIT
                     }
                     const origin = anchor.getBoundingClientRect();
                     const limit = 12;
-                    if (origin.top >= limit) {
+                    const toggle = sidebarToggle && !desktopSidebar.matches
+                        ? sidebarToggle.getBoundingClientRect() : null;
+                    const gap = 8;
+                    const rightEdge = toggle?.width ? toggle.left - gap : Infinity;
+                    const clearance = toggle?.width ? toggle.bottom + gap : limit;
+                    if (origin.top >= limit && (origin.top >= clearance || origin.right <= rightEdge)) {
                         restoreToActions();
                         return;
                     }
+                    const bounds = panel.getBoundingClientRect();
                     if (!placeholder) {
                         placeholder = document.createElement('span');
                         placeholder.className = 'gf-script-detail-placeholder';
                         placeholder.setAttribute('aria-hidden', 'true');
-                        placeholder.style.width = `${origin.width}px`;
-                        placeholder.style.height = `${origin.height}px`;
                         detailButton.replaceWith(placeholder);
                         detailButton.classList.add('gf-script-detail-floating');
                         document.body.appendChild(detailButton);
                     }
-                    const bounds = panel.getBoundingClientRect();
                     const progress = Math.max(0, Math.min(1, (limit - origin.top) / 120));
-                    const targetX = bounds.right - origin.width;
-                    const top = Math.min(limit, Math.max(bounds.bottom, origin.bottom) - origin.height);
-                    detailButton.style.left = `${origin.left + (targetX - origin.left) * progress}px`;
+                    const targetX = Math.min(bounds.right, rightEdge) - origin.width;
+                    const left = origin.left + (targetX - origin.left) * progress;
+                    const top = Math.max(origin.top, Math.min(limit, bounds.bottom - origin.height));
+                    detailButton.style.left = `${Math.min(left, rightEdge - origin.width)}px`;
                     detailButton.style.top = `${top}px`;
-                    detailButton.style.width = `${origin.width}px`;
-                    detailButton.style.height = `${origin.height}px`;
                 };
                 const schedulePosition = () => {
                     if (!frame) frame = requestAnimationFrame(updatePosition);
@@ -7160,7 +7265,7 @@ License: MIT
         scriptCardActionsObserver.observe(document.body, { childList: true, subtree: true });
     };
 
-    // User Navigation And Translations
+    // User navigation and translations
     const USER_NAV_I18N = {
         'en': {
             editor: {
@@ -10453,12 +10558,11 @@ License: MIT
             viewNotifications: 'ดูการแจ้งเตือน',
             notificationSettings: 'แก้ไขการตั้งค่าการแจ้งเตือน',
             deleteAccount: 'ลบบัญชี'
+        },
+        'pt-BR': {
+            controlPanelGrid: 'Mostrar em grade'
         }
     };
-
-    USER_NAV_I18N['fr-CA'] = { ...USER_NAV_I18N.fr };
-    USER_NAV_I18N['pt-BR'] = { ...USER_NAV_I18N.pt };
-    USER_NAV_I18N['es-419'] = { ...USER_NAV_I18N.es };
 
     const WIDE_LAYOUT_I18N = {
         en: { wide: 'Use wide layout', normal: 'Return to normal width', widthOptions: 'Wide layout', scriptPages: 'Script pages', allPages: 'All pages', includeHeader: 'Include header' },
@@ -10599,7 +10703,7 @@ License: MIT
         return true;
     };
 
-    // Profile Control Panel
+    // Profile control panel
     const CONTROL_PANEL_STYLE_ID = 'gfplus-control-panel-style';
     const CONTROL_PANEL_LAYOUT_KEY = 'gfplus-control-panel-layout';
     const CONTROL_PANEL_CSS = `
@@ -10607,13 +10711,22 @@ License: MIT
         #control-panel > header > h3 { margin-block: 0; }
         #control-panel .gf-control-layout-toggle {
             display: inline-flex; align-items: center; justify-content: center;
-            flex: 0 0 32px; width: 32px; min-width: 32px; height: 32px;
-            box-sizing: border-box; margin: 0; padding: 6px;
-            border: 1px solid var(--content-border-color); border-radius: 6px;
-            background: var(--content-background-color); color: var(--link-color);
-            box-shadow: none; cursor: pointer;
+            --toggle-size: 34px;
+            flex: 0 0 var(--toggle-size);
+            width: var(--toggle-size); height: var(--toggle-size);
+            min-width: 0; min-height: 0;
+            box-sizing: border-box; margin: 0; padding: 0;
+            border: 1px solid var(--content-border-color); border-radius: 10px;
+            background: color-mix(in srgb, var(--link-color) 5%, var(--content-background-color));
+            color: var(--link-color);
+            box-shadow: none; cursor: pointer; transform: none;
+            transition: background-color .15s ease, border-color .15s ease;
+        }
+        @media (pointer: coarse) {
+            #control-panel .gf-control-layout-toggle { --toggle-size: 42px; }
         }
         #control-panel .gf-control-layout-toggle:hover {
+            border-color: color-mix(in srgb, var(--link-color) 35%, var(--content-border-color));
             background: color-mix(in srgb, var(--link-color) 10%, var(--content-background-color));
         }
         #control-panel .gf-control-layout-toggle:focus-visible {
@@ -10635,7 +10748,20 @@ License: MIT
             margin: 0;
             list-style: none;
         }
-        #user-control-panel[data-gfplus-control-panel] > li > a {
+        #user-control-panel[data-gfplus-control-panel] > li > form.inline-form {
+            display: flex;
+            width: 100%;
+            margin: 0;
+        }
+        #user-control-panel[data-gfplus-control-panel] .sign-out-button {
+            margin: 0;
+            justify-content: flex-start;
+            text-align: start;
+            transform: none;
+            box-shadow: none;
+            cursor: pointer;
+        }
+        #user-control-panel[data-gfplus-control-panel] > li [data-gfplus-control-action] {
             display: flex;
             align-items: center;
             gap: 10px;
@@ -10654,11 +10780,14 @@ License: MIT
             text-decoration: none;
             transition: background-color .16s ease, border-color .16s ease;
         }
-        #user-control-panel[data-gfplus-control-panel] > li > a:hover {
+        #user-control-panel[data-gfplus-control-panel] > li button.sign-out-button {
+            transition: none;
+        }
+        #user-control-panel[data-gfplus-control-panel] > li [data-gfplus-control-action]:hover {
             background: color-mix(in srgb, var(--link-color) 8%, var(--content-background-color));
             border-color: var(--link-color);
         }
-        #user-control-panel[data-gfplus-control-panel] > li > a:focus-visible {
+        #user-control-panel[data-gfplus-control-panel] > li [data-gfplus-control-action]:focus-visible {
             outline: 2px solid var(--link-color);
             outline-offset: 3px;
         }
@@ -10678,7 +10807,7 @@ License: MIT
             grid-template-columns: minmax(0, 1fr);
             gap: 4px;
         }
-        #user-control-panel[data-gfplus-control-layout="list"] > li > a {
+        #user-control-panel[data-gfplus-control-layout="list"] > li [data-gfplus-control-action] {
             width: fit-content;
             max-width: 100%;
             min-height: 30px;
@@ -10690,7 +10819,7 @@ License: MIT
             color: var(--link-color);
             font-weight: 500;
         }
-        #user-control-panel[data-gfplus-control-layout="list"] > li > a:hover {
+        #user-control-panel[data-gfplus-control-layout="list"] > li [data-gfplus-control-action]:hover {
             background: none;
             text-decoration: underline;
         }
@@ -10704,7 +10833,7 @@ License: MIT
                 grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
                 gap: 6px;
             }
-            #user-control-panel[data-gfplus-control-panel] > li > a {
+            #user-control-panel[data-gfplus-control-panel] > li [data-gfplus-control-action] {
                 min-height: 44px;
                 padding: 8px;
                 gap: 8px;
@@ -10718,7 +10847,7 @@ License: MIT
                 grid-template-columns: minmax(0, 1fr);
                 gap: 3px;
             }
-            #user-control-panel[data-gfplus-control-layout="list"] > li > a {
+            #user-control-panel[data-gfplus-control-layout="list"] > li [data-gfplus-control-action] {
                 min-height: 30px;
                 padding: 3px 0;
                 border-radius: 0;
@@ -10742,7 +10871,7 @@ License: MIT
     };
 
     const getControlPanelIcon = (link) => {
-        const url = new URL(link.href, window.location.href);
+        const url = new URL(link.form?.action || link.href, window.location.href);
         const path = url.pathname.replace(/\/$/, '');
         if (path.endsWith('/script_versions/new')) return url.searchParams.get('language') === 'css' ? 'style' : 'script';
         if (path.endsWith('/sets/new')) return 'set';
@@ -10766,9 +10895,10 @@ License: MIT
             style.textContent = CONTROL_PANEL_CSS;
             appendStyle(style);
         }
-        panel.querySelectorAll(':scope > li > a[href]').forEach((link) => {
+        panel.querySelectorAll(':scope > li > a[href], :scope > li > form.inline-form > button.sign-out-button').forEach((link) => {
             if (link.querySelector('[data-gfplus-control-icon]')) return;
             const name = getControlPanelIcon(link);
+            link.setAttribute('data-gfplus-control-action', name);
             const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
             icon.setAttribute('viewBox', '0 0 24 24');
             icon.setAttribute('fill', 'none');
@@ -10780,7 +10910,6 @@ License: MIT
             icon.setAttribute('focusable', 'false');
             icon.setAttribute('data-gfplus-control-icon', name);
             icon.innerHTML = CONTROL_PANEL_ICON_PATHS[name];
-            // Decorate the existing link: keep its locale, event handlers and data-method.
             link.prepend(icon);
             if (name === 'trash' || name === 'signOut') link.setAttribute('data-gfplus-control-danger', 'true');
         });
@@ -10795,7 +10924,7 @@ License: MIT
             ['signOut', 'trash']
         ];
         const order = groups.flat();
-        const iconFor = (item) => item.querySelector('[data-gfplus-control-icon]')?.getAttribute('data-gfplus-control-icon');
+        const iconFor = (item) => item.querySelector('[data-gfplus-control-action]')?.dataset.gfplusControlAction;
         const rank = (item) => {
             const index = order.indexOf(iconFor(item));
             return index < 0 ? order.length : index;
@@ -10813,7 +10942,6 @@ License: MIT
         button.type = 'button';
         button.className = 'gf-control-layout-toggle';
         button.setAttribute('aria-controls', panel.id);
-        button.setAttribute('aria-label', i18n.controlPanelList);
         let layout = 'list';
         try {
             if (localStorage.getItem(CONTROL_PANEL_LAYOUT_KEY) === 'grid') layout = 'grid';
@@ -10821,13 +10949,13 @@ License: MIT
         const applyLayout = () => {
             const list = layout === 'list';
             panel.setAttribute('data-gfplus-control-layout', layout);
-            // Move existing nodes so reading/tab order follows visual order, preserving handlers.
+            // Keep keyboard navigation in visual order.
             panel.append(...(list ? listItems : originalItems));
-            button.setAttribute('aria-pressed', String(list));
             button.title = list ? i18n.controlPanelGrid : i18n.controlPanelList;
+            button.setAttribute('aria-label', button.title);
             button.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">${list
-                ? '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'
-                : '<path d="M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1"/>'}</svg>`;
+                ? '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>'
+                : '<path d="M9 5h11M9 12h11M9 19h11M4 5h.5M4 12h.5M4 19h.5"/>'}</svg>`;
         };
         button.addEventListener('click', () => {
             layout = layout === 'grid' ? 'list' : 'grid';
@@ -10915,16 +11043,16 @@ License: MIT
         return { icon, panel };
     };
 
-    const createSignOutControl = (source, mobile = false) => {
-        const link = document.createElement('a');
-        link.className = `gf-user-icon${mobile ? ' gf-mobile-sign-out-icon' : ''}`;
-        link.href = source.href;
-        link.rel = source.rel || 'nofollow';
-        if (source.method) {
-            link.setAttribute('data-method', source.method);
-        }
-        link.innerHTML = USER_NAV_ICONS.signOut;
-        return link;
+    const prepareSignOutControl = (container, mobile = false) => {
+        const control = container?.querySelector('form.inline-form > button.sign-out-button, a[href]');
+        if (!control) return null;
+
+        const label = control.textContent.trim();
+        if (label) control.setAttribute('aria-label', label);
+        control.classList.add('gf-user-icon');
+        if (mobile) control.classList.add('gf-mobile-sign-out-icon');
+        control.innerHTML = USER_NAV_ICONS.signOut;
+        return control.form || control;
     };
 
     const bindUserPanelControls = (controls) => {
@@ -10988,22 +11116,19 @@ License: MIT
         const { locale, userId } = userIdentity;
         const i18n = getUserNavI18n(locale);
 
-        const signOutLink = navUserInfo.querySelector('.sign-out-link');
-        if (signOutLink) {
-            signOutLink.remove();
-        }
+        const signOutContainer = navUserInfo.querySelector('.sign-out-link');
+        const signOutControl = prepareSignOutControl(signOutContainer);
 
         const iconsContainer = document.createElement('span');
         iconsContainer.className = 'gf-user-nav-icons';
 
         const editControl = createUserPanelControl('edit', locale, userId, i18n);
         const settingsControl = createUserPanelControl('settings', locale, userId, i18n);
-        const signOutControl = createSignOutControl({
-            href: `/${locale}/users/sign_out`,
-            rel: 'nofollow',
-            method: 'delete'
-        });
-        iconsContainer.append(editControl.icon, settingsControl.icon, signOutControl);
+        iconsContainer.append(editControl.icon, settingsControl.icon);
+        if (signOutControl) {
+            iconsContainer.append(signOutControl);
+            signOutContainer.remove();
+        }
 
         const profileLinkSpan = navUserInfo.querySelector('.user-profile-link');
         if (profileLinkSpan.nextSibling) {
@@ -11073,10 +11198,8 @@ License: MIT
 
         const { locale, userId } = userIdentity;
         const i18n = getUserNavI18n(locale);
-        const signOutAnchor = signOutContainer.querySelector('a');
-        if (!signOutAnchor) {
-            return false;
-        }
+        const signOutControl = prepareSignOutControl(signOutContainer, true);
+        if (!signOutControl) return false;
 
         const userRow = document.createElement('div');
         userRow.id = 'gf-mobile-user-row';
@@ -11086,11 +11209,6 @@ License: MIT
 
         const editControl = createUserPanelControl('edit', locale, userId, i18n, true);
         const settingsControl = createUserPanelControl('settings', locale, userId, i18n, true);
-        const signOutControl = createSignOutControl({
-            href: signOutAnchor.href,
-            rel: signOutAnchor.getAttribute('rel'),
-            method: signOutAnchor.getAttribute('data-method')
-        }, true);
         actions.append(editControl.icon, settingsControl.icon, signOutControl);
 
         const userMeta = document.createElement('div');
@@ -11122,7 +11240,7 @@ License: MIT
         return true;
     };
 
-    // Lightbox And Image Zoom
+    // Lightbox and image zoom
     const STANDALONE_LIGHTBOX_IMAGE_ATTR = 'data-gfplus-standalone-lightbox';
     let lightboxScrollLockObserver = null;
     let lightboxScrollPreventInitialized = false;
@@ -11740,7 +11858,7 @@ License: MIT
         });
     };
 
-    // Editor Toolbar
+    // Editor toolbar
     const EDITOR_TOOLBAR_ATTR = 'data-gfplus-editor-toolbar';
     const getEditorToolbarButtons = (i18n) => [
         {
@@ -11999,7 +12117,7 @@ License: MIT
         editorToolbarObserver.observe(document.body, { childList: true, subtree: true });
     };
 
-    // Script List Density
+    // Script list density
     const SCRIPT_DATE_FORMAT_KEYS = {
         created: 'gfplus-created-date-format',
         updated: 'gfplus-updated-date-format'
@@ -13056,7 +13174,7 @@ License: MIT
             syncActiveScriptSetFilter();
             initSidebarGroupToggles();
             initSmartSidebar();
-            initMobileSidebarStickiness();
+            bindMobileSidebarSwipe();
             initModeratorActionsLayout();
             initCompactUserScriptSets();
             initScriptSetEditor();
