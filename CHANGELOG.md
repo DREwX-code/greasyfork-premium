@@ -6,6 +6,33 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ---
 
+## [1.4.3] - 2026-12-30
+
+### Added
+
+- Frost, a seasonal snowfall effect with natural movement, subtle wind variations, and interactive snow accumulation
+- Mouse and touch interactions with falling and accumulated snow
+- Automatic seasonal activation from December 1 to January 15, with a dedicated theme menu toggle and persistent preferences
+- Nepali language support across the interface
+
+### Improved
+
+- Stricter installation URL validation and internal navigation checks
+- Safer local JavaScript syntax analysis using Acorn instead of dynamic code compilation
+- Sidebar scrolling, touch gestures, and layout stability on mobile
+- Theme consistency and rating contrast across Classic, Full Dark, and Chalkboard
+- Accessibility and translations across supported languages
+
+### Fixed
+
+- Compatibility with Greasy Fork’s new sign-out forms across desktop navigation, mobile navigation, and the user control panel
+- Dynamic CSS selector handling in editor controls
+- Script action button sizing and positioning across display densities
+- Overlapping script detail and sidebar controls on mobile
+- Unwanted horizontal spacing and overflow on smaller screens
+
+---
+
 ## [1.4.2] - 2026-11-28
 
 ### Added
