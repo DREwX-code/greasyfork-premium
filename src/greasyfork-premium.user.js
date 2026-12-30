@@ -40,6 +40,7 @@
 // @name:he      GreasyFork Premium
 // @name:hu      GreasyFork Premium
 // @name:mr      GreasyFork प्रीमियम
+// @name:ne      GreasyFork प्रिमियम
 // @name:pt-BR   GreasyFork Premium
 // @name:sr      GreasyFork Premium
 // @name:sk      GreasyFork Premium
@@ -88,6 +89,7 @@
 // @description:he     שיפור מתקדם ל-GreasyFork ול-SleazyFork: ממשק מודרני, מועדפים בלחיצה אחת, התקנה ישירה, תצוגות מקדימות מפורטות של סקריפטים, סרגל עריכה משופר, ערכת נושא בהירה/כהה, ניווט ממוטב ועוד.
 // @description:hu     Fejlett GreasyFork- és SleazyFork-bővítés: modern felület, egykattintásos kedvencek, közvetlen telepítés, részletes szkript-előnézetek, továbbfejlesztett szerkesztőeszköztár, világos/sötét téma, optimalizált navigáció és még sok más.
 // @description:mr     GreasyFork आणि SleazyFork साठी प्रगत सुधारणा: आधुनिक इंटरफेस, एका क्लिकमध्ये आवडी, थेट स्थापना, तपशीलवार स्क्रिप्ट पूर्वावलोकने, सुधारित संपादक साधनपट्टी, उजळ/गडद थीम, अनुकूलित नेव्हिगेशन आणि बरेच काही.
+// @description:ne     GreasyFork र SleazyFork का लागि आधुनिक इन्टरफेस, एक क्लिकमा मनपर्ने सूचीमा थप्ने सुविधा, सिधै स्थापना गर्ने बटन, स्क्रिप्टको विस्तृत पूर्वावलोकन, उन्नत सम्पादन उपकरणपट्टी, उज्यालो र गाढा थिम, सजिलो नेभिगेसन र अन्य सुविधाहरू।
 // @description:pt-BR  Aprimoramento avançado para GreasyFork e SleazyFork: interface moderna, favoritos com um clique, instalação direta, visualizações detalhadas de scripts, barra de edição aprimorada, tema claro/escuro, navegação otimizada e muito mais.
 // @description:sr     Napredno poboljšanje za GreasyFork i SleazyFork: moderan interfejs, omiljeni jednim klikom, direktna instalacija, detaljni pregledi skripti, poboljšana traka uređivača, svetla/tamna tema, optimizovana navigacija i još mnogo toga.
 // @description:sk     Pokročilé vylepšenie GreasyFork a SleazyFork: moderné rozhranie, obľúbené jedným kliknutím, priama inštalácia, podrobné náhľady skriptov, vylepšený panel editora, svetlá/tmavá téma, optimalizovaná navigácia a mnoho ďalšieho.
@@ -97,7 +99,7 @@
 
 // @icon         https://raw.githubusercontent.com/DREwX-code/greasyfork-premium/refs/heads/main/assets/icon/logo-greasyfork-premium.png
 // @namespace    https://github.com/DREwX-code/greasyfork-premium
-// @version      1.4.2
+// @version      1.4.3
 // @author       Dℝ∃wX
 // @copyright    2026 DℝᴇwX
 // @license      Apache-2.0
@@ -109,6 +111,8 @@
 // @require      https://update.greasyfork.org/scripts/593322/2014220/GreasyFork%20Premium%20-%20Chalkboard%20Theme.js
 // @require      https://update.greasyfork.org/scripts/593320/2014179/GreasyFork%20Premium%20-%20Classic%20Theme.js
 // @require      https://update.greasyfork.org/scripts/593323/2014222/GreasyFork%20Premium%20-%20Full%20Dark%20Theme.js
+// @resource     gfAcorn https://cdn.jsdelivr.net/npm/acorn@8.19.2/dist/acorn.js#sha256=840268a5cb67a29a8a1e69db9fd1ed42bcb21f0ba9946c23e557c108247960dc
+// @grant        GM_getResourceText
 // @grant        unsafeWindow
 // @grant        GM_xmlhttpRequest
 // @connect      update.greasyfork.org
@@ -144,6 +148,10 @@ Website: https://highlightjs.org/
 Source code: https://github.com/highlightjs/highlight.js
 License: BSD 3-Clause
 
+Acorn parses JavaScript syntax locally in the analysis worker.
+Source code: https://github.com/acornjs/acorn
+License: MIT
+
 ---
 */
 
@@ -156,8 +164,14 @@ License: BSD 3-Clause
         return;
     }
 
+    const getCurrentLocale = () => (window.location.pathname.match(/^\/([a-z]{2,3}(?:-(?:[A-Z]{2}|[0-9]{3}))?)(?:\/|$)/) || [null, 'en'])[1];
+    const getTranslation = (catalog, locale) => catalog[locale] || catalog[locale.split('-')[0]] || catalog.en;
+
     const STORAGE_KEY = 'gfplus-theme';
     const THEME_VARIANT_STORAGE_KEY = 'gfplus-theme-variant';
+    // Development only: bypass the calendar, never the user's opt-out.
+    const FROST_DEV_MODE = false;
+    const SNOW_STORAGE_KEY = 'gfplus-snow';
     const DENSITY_STORAGE_KEY = 'gfplus-interface-density';
     const DENSITY_CONTROLS_COLLAPSED_STORAGE_KEY = 'gfplus-density-controls-collapsed';
     const SCRIPT_PAGE_WIDE_STORAGE_KEY = 'gfplus-script-page-wide';
@@ -200,13 +214,13 @@ License: BSD 3-Clause
         let info;
         try {
             info = typeof GM_info !== 'undefined' ? GM_info : (typeof GM !== 'undefined' ? GM.info : undefined);
-        } catch (error) {
+        } catch {
             // Manager metadata is optional; never let diagnostics break the page.
         }
         const browser = [info?.platform?.browserName, info?.platform?.browserVersion].filter(Boolean).join(' ');
         return [
             'GreasyFork Premium — dependency error',
-            `Script version: ${info?.script?.version || '1.4.0 (metadata unavailable)'}`,
+            `Script version: ${info?.script?.version || 'Unknown (metadata unavailable)'}`,
             `Browser: ${browser || navigator.userAgent || 'Unavailable'}`,
             `Userscript manager: ${[info?.scriptHandler, info?.version].filter(Boolean).join(' ') || 'Unavailable'}`,
             '',
@@ -223,7 +237,7 @@ License: BSD 3-Clause
                 dependencyNoticeDismissed = true;
                 return;
             }
-        } catch (error) {
+        } catch {
             // Unavailable storage must not prevent the warning or the script from working.
         }
 
@@ -353,7 +367,7 @@ License: BSD 3-Clause
                 copyButton.classList.add('is-copied');
                 copyButton.setAttribute('aria-label', i18n.copied);
                 copyFeedbackTimer = window.setTimeout(resetCopyFeedback, 1800);
-            } catch (error) {
+            } catch {
                 status.textContent = i18n.copyFailed;
                 manualCopy.value = report;
                 manualCopy.setAttribute('aria-label', i18n.copy);
@@ -421,7 +435,7 @@ License: BSD 3-Clause
             if (storedScopes && typeof storedScopes === 'object') {
                 return Object.fromEntries(SCRIPT_PAGE_WIDE_SCOPES.map((scope) => [scope, Boolean(storedScopes[scope])]));
             }
-        } catch (error) {
+        } catch {
             // A malformed value should never prevent the interface from loading.
         }
         return { scripts: true, allPages: false, header: false };
@@ -672,7 +686,7 @@ License: BSD 3-Clause
             sessionStorage.removeItem(INTERNAL_NAV_FLAG_KEY);
             root.setAttribute(INTERNAL_LOADING_ATTR, 'true');
         }
-    } catch (error) {
+    } catch {
         // Navigation remains available when session storage is blocked.
     }
 
@@ -766,7 +780,7 @@ License: BSD 3-Clause
                 && destination.hash !== window.location.hash;
 
             return !onlyHashChange;
-        } catch (error) {
+        } catch {
             return false;
         }
     };
@@ -776,13 +790,9 @@ License: BSD 3-Clause
             return;
         }
 
-        const link = event.target.closest('a[href]');
-        if (!link) {
-            return;
-        }
-
-        const href = link.getAttribute('href');
-        if (!href || href.startsWith('#') || href.startsWith('javascript:')) {
+        const link = event.target.closest?.('a[href]');
+        const href = link?.getAttribute('href')?.trim();
+        if (!href || href.startsWith('#')) {
             return;
         }
 
@@ -835,14 +845,17 @@ License: BSD 3-Clause
         window.addEventListener('load', unlock, { once: true });
     };
 
+    // Keep Classic colors when the site stylesheet loads after document-start.
+    const scopeClassicPalette = (css) => css.replaceAll(':root {', ':root[data-theme] {');
+
     const lightThemeStyle = document.createElement('style');
     lightThemeStyle.id = THEME_STYLE_ID;
-    lightThemeStyle.textContent = LIGHT_CSS;
+    lightThemeStyle.textContent = scopeClassicPalette(LIGHT_CSS);
     appendStyle(lightThemeStyle);
 
     const darkThemeStyle = document.createElement('style');
     darkThemeStyle.id = DARK_THEME_STYLE_ID;
-    darkThemeStyle.textContent = DARK_CSS;
+    darkThemeStyle.textContent = scopeClassicPalette(DARK_CSS);
     appendStyle(darkThemeStyle);
 
     const fullDarkThemeStyle = document.createElement('style');
@@ -854,6 +867,52 @@ License: BSD 3-Clause
     chalkboardThemeStyle.id = CHALKBOARD_THEME_STYLE_ID;
     chalkboardThemeStyle.textContent = CHALKBOARD_CSS;
     appendStyle(chalkboardThemeStyle);
+
+    if (HAS_BASE_THEME) {
+        const siteStyle = document.createElement('style');
+        siteStyle.textContent = `
+            #main-header[data-gfplus-frost] { touch-action: pan-y pinch-zoom; }
+            :is(#library-search, #user-search, #code-search) > h2 {
+                grid-column: 1 / -1;
+            }
+            .user-text-attachments a, .common-source-match :is(h4, h5) {
+                overflow-wrap: anywhere;
+            }
+            .common-source-comparison-columns > * {
+                min-width: 0;
+            }
+            html[data-theme] dd.script-list-ratings span.good-rating-count {
+                color: var(--rating-icon-good-color) !important;
+            }
+            html[data-theme] dd.script-list-ratings span.ok-rating-count {
+                color: var(--rating-icon-ok-color) !important;
+            }
+            html[data-theme] dd.script-list-ratings span.bad-rating-count {
+                color: var(--rating-icon-bad-color) !important;
+            }
+            :is(#nav-user-info, #gf-mobile-user-actions) form.inline-form:has(> .sign-out-button) {
+                display: inline-flex;
+                margin: 0;
+            }
+            :is(#nav-user-info, #gf-mobile-user-actions) .sign-out-button.gf-user-icon {
+                min-height: 0;
+                margin: 0;
+                padding: 0;
+                box-sizing: content-box;
+                background: transparent;
+                border: 1px solid transparent;
+                box-shadow: none;
+            }
+            :is(#nav-user-info, #gf-mobile-user-actions) .sign-out-button.gf-user-icon:hover {
+                background: color-mix(in srgb, var(--overall-text-color-icon) 12%, transparent);
+            }
+            :is(#nav-user-info, #gf-mobile-user-actions) .gf-user-icon:focus-visible {
+                outline: 2px solid var(--overall-text-color-icon);
+                outline-offset: 2px;
+            }
+        `;
+        appendStyle(siteStyle);
+    }
 
     // Cloudflare verification pages use their own markup and may inherit the active theme.
     const challengeContrastStyle = document.createElement('style');
@@ -970,6 +1029,13 @@ License: BSD 3-Clause
     }
 
     .gf-script-extra-wrapper { grid-column: 1 / -1; min-width: 0; }
+    .gf-script-detail-placeholder,
+    .gf-script-detail-button.gf-script-detail-floating {
+        width: 2.2rem;
+        height: 2.2rem;
+        min-width: 0;
+        box-sizing: border-box;
+    }
     .gf-script-detail-placeholder { display: inline-block; flex: none; }
     .gf-script-detail-button.gf-script-detail-floating {
         position: fixed;
@@ -1044,12 +1110,52 @@ License: BSD 3-Clause
             justify-self: end;
             justify-content: flex-end;
         }
-        .sidebarred > .sidebar, .sidebarred .open-sidebar {
-            touch-action: pan-y;
+        main.width-constraint:has(> .sidebarred > .sidebar) {
+            margin-inline: auto;
         }
-        .sidebarred .open-sidebar.sidebar-collapsed {
+        main.width-constraint > .sidebarred:has(> .sidebar) {
+            margin-inline: min(0px, calc(50% - 50vw));
+        }
+        .script-list .gf-script-extra-info {
+            overflow-wrap: anywhere;
+            overflow-x: auto;
+        }
+        .gf-script-detail-button.gf-script-detail-floating {
+            z-index: 38;
+        }
+        .sidebarred:has(> .sidebar) {
+            overflow-x: clip;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+        }
+        .sidebarred > :is(.sidebarred-main-content, .sidebar, .open-sidebar) {
+            grid-area: 1 / 1;
+        }
+        .sidebarred > .open-sidebar {
+            float: none;
+            place-self: start end;
+            margin: 0;
+        }
+        .sidebarred > .sidebarred-main-content {
+            min-width: 0;
+            max-width: 100%;
+        }
+        .sidebarred > .sidebar, .sidebarred .open-sidebar {
+            position: sticky;
+            top: .75rem;
             right: 0;
             margin-right: 0;
+            will-change: transform;
+            touch-action: pan-y pinch-zoom;
+        }
+        .sidebarred > .sidebar {
+            place-self: start end;
+            max-width: calc(100% - 3.5em - 2px);
+            overscroll-behavior-y: auto;
+        }
+        .sidebarred .open-sidebar.sidebar-collapsed {
+            position: sticky;
+            right: 0;
         }
         .sidebarred > .sidebar[data-gfplus-swipe-active] {
             transform: translate3d(var(--gfplus-sidebar-swipe-x, 0px), 0, 0);
@@ -1316,13 +1422,13 @@ License: BSD 3-Clause
     }
 
     html[data-gfplus-density="compact"] .script-list .gf-script-install-button,
-    html[data-gfplus-density="compact"] .script-list .gf-script-detail-button,
+    html[data-gfplus-density="compact"] :is(.gf-script-detail-button, .gf-script-detail-placeholder),
     html[data-gfplus-density="compact"] .script-list .gf-script-note-button {
         height: 1.9rem;
     }
 
     html[data-gfplus-density="compact"] .script-list .gf-script-install-button,
-    html[data-gfplus-density="compact"] .script-list .gf-script-detail-button,
+    html[data-gfplus-density="compact"] :is(.gf-script-detail-button, .gf-script-detail-placeholder),
     html[data-gfplus-density="compact"] .script-list .gf-script-note-button {
         width: 1.9rem;
         min-width: 1.9rem;
@@ -1627,9 +1733,499 @@ License: BSD 3-Clause
         schedulePhoneLoadClear();
     }
 
+    let frostActive = false;
+    let snowEnabled = false;
+    let snowLayer = null;
+
+    const createSnowLayer = () => {
+        const canvas = document.createElement('canvas');
+        canvas.id = 'gfplus-snow';
+        canvas.setAttribute('aria-hidden', 'true');
+        canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9;opacity:0;transition:opacity .45s ease';
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return null;
+
+        const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+        const modestDevice = navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4;
+        const flakes = [];
+        let pointer = null;
+        let touch = null;
+        const clearPointer = () => { pointer = touch = null; };
+        const turn = Math.PI * 2;
+        let width = 0, height = 0, time = 0;
+        let frame = 0, last = 0, slowFrames = 0, removal = 0;
+        let density = modestDevice ? .65 : 1;
+        let color, contrast;
+
+        const resize = () => {
+            viewportDirty = false;
+            width = Math.max(1, window.innerWidth);
+            height = Math.max(1, window.innerHeight);
+            const area = Math.max(1, width * height);
+            const budget = modestDevice ? 3000000 : 5000000;
+            const scale = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(budget / area));
+            const pixelsX = Math.round(width * scale);
+            const pixelsY = Math.round(height * scale);
+            if (canvas.width !== pixelsX) canvas.width = pixelsX;
+            if (canvas.height !== pixelsY) canvas.height = pixelsY;
+            ctx.setTransform(pixelsX / width, 0, 0, pixelsY / height, 0, 0);
+            const count = Math.round(Math.min(155, Math.max(22, area / 12500)) * density * (motion.matches ? .55 : 1));
+            if (flakes.length > count) flakes.length = count;
+            while (flakes.length < count) {
+                const depth = Math.random();
+                flakes.push({
+                    x: Math.random(), y: Math.random(), phase: Math.random() * turn,
+                    vx: 0, vy: 0, radius: .75 + depth * 1.15, speed: 10 + depth * 22 + Math.random() * 5,
+                    opacity: .18 + depth * .27, crystal: flakes.length % 23 === 7
+                });
+            }
+        };
+
+        // Anchor settled snow to the document so scrolling never waits for a canvas frame.
+        const drifts = document.createElement('div');
+        drifts.id = 'gfplus-snow-drifts';
+        drifts.setAttribute('aria-hidden', 'true');
+        drifts.style.cssText = 'position:absolute;top:0;left:0;width:0;height:0;overflow:visible;pointer-events:none;z-index:9;opacity:0;transition:opacity .45s ease';
+        const header = document.getElementById('main-header');
+        const headerContent = header?.querySelector('.width-constraint') || header;
+        let bank;
+        const powder = [];
+        const cleared = [];
+        let layoutDirty = true;
+        let viewportDirty = false;
+        let chalk, dark;
+
+        const buildRidge = (w, columns) => {
+            const scale = columns / w;
+            const heights = new Float32Array(columns);
+            const slopes = new Float32Array(columns);
+            const ridge = x => {
+                const edge = Math.min(1, x / 22, (w - x) / 22);
+                const waves = 5.3 + 1.45 * Math.sin(x / 56) + 1.1 * Math.cos(x / 24 + .7)
+                    + .42 * Math.sin(x / 9) + .13 * Math.cos(x / 3.6);
+                return waves * Math.sqrt(edge * (2 - edge));
+            };
+            for (let col = 0; col < columns; col++) {
+                const x = (col + .5) / scale;
+                const height = ridge(x);
+                heights[col] = height * scale;
+                slopes[col] = ridge(Math.min(w, x + 1)) - height;
+            }
+            return { heights, slopes };
+        };
+
+        const textureBank = (bank, growth, left, right) => {
+            const { strip, width: w, base, pixels, heights, slopes, levels } = bank;
+            const scale = strip.width / w;
+            const data = pixels.data;
+            const start = Math.max(0, Math.floor(left * scale));
+            const end = Math.min(strip.width, Math.ceil(right * scale));
+            levels.fill(growth, start, end);
+            for (const mark of cleared) {
+                const center = mark.position * w;
+                const first = Math.max(start, Math.floor((center - 60) * scale));
+                const limit = Math.min(end, Math.ceil((center + 60) * scale));
+                for (let col = first; col < limit; col++) {
+                    const d = Math.abs((col + .5) / scale - center);
+                    const t = Math.min(1, Math.max(0, (d - 26) / 34));
+                    levels[col] = Math.min(levels[col], mark.fill + (1 - mark.fill) * t * t * (3 - 2 * t));
+                }
+            }
+            for (let row = 0; row < base; row++) {
+                data.fill(0, (row * strip.width + start) * 4, (row * strip.width + end) * 4);
+            }
+            for (let col = start; col < end; col++) {
+                const slope = slopes[col];
+                let state = Math.imul(col + 17, 2654435761);
+                const top = base - heights[col] * levels[col];
+                const bottom = base;
+                const thickness = bottom - top;
+                for (let row = Math.ceil(bottom) - 1; row >= Math.floor(top); row--) {
+                    const coverage = Math.min(row + 1, bottom) - Math.max(row, top);
+                    const depth = Math.max(0, (row + .5 - top) / thickness);
+                    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+                    const grain = state / 4294967296;
+                    const shade = Math.max(0, 42 * depth ** 2 + 8 * depth - 12 * slope +
+                        (grain - .5) * 7 - 5);
+                    const i = (row * strip.width + col) * 4;
+                    data[i] = 255 - shade;
+                    data[i + 1] = 255 - shade * (chalk ? .95 : .72);
+                    data[i + 2] = 255 - shade * (chalk ? .85 : .40);
+                    data[i + 3] = 255 * coverage;
+                }
+            }
+            bank.context.putImageData(pixels, 0, 0, start, 0, end - start, base);
+        };
+
+        const measureBank = () => {
+            layoutDirty = false;
+            bank = null;
+            if (!headerContent) return;
+            const origin = drifts.getBoundingClientRect();
+            const rect = headerContent.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            const snap = value => Math.round(value * dpr) / dpr;
+            const border = parseFloat(getComputedStyle(header).borderBottomWidth) || 0;
+            const top = snap(header.getBoundingClientRect().bottom - origin.top - border);
+            const inset = Math.min(18, rect.width * .055);
+            const left = rect.left - origin.left + inset;
+            const span = rect.width - 2 * inset;
+            const x = snap(left);
+            const w = Math.max(1 / dpr, snap(span));
+            const strip = document.createElement('canvas');
+            const base = Math.ceil(10 * dpr);
+            strip.width = Math.round(w * dpr);
+            strip.height = base;
+            strip.style.cssText = `position:absolute;left:${x}px;top:${top - base / dpr}px;width:${w}px;height:${base / dpr}px`;
+            const context = strip.getContext('2d');
+            if (!context) return;
+            const pixels = context.createImageData(strip.width, base);
+            bank = {
+                x, y: top, width: w, height: 8.5, strip, context, base, pixels,
+                levels: new Float32Array(strip.width), ...buildRidge(w, strip.width)
+            };
+            drifts.replaceChildren(strip);
+        };
+
+        const growBank = () => {
+            if (layoutDirty) measureBank();
+            if (!bank) return;
+            const step = motion.matches ? 100 : Math.min(100, Math.round((time + 17) * 100 / 24));
+            let left = bank.step === step ? bank.width : 0;
+            let right = bank.step === step ? 0 : bank.width;
+            bank.step = step;
+            for (let i = cleared.length - 1; i >= 0; i--) {
+                const mark = cleared[i];
+                const fill = Math.min(1, Math.max(0, Math.round((time - mark.at - 3) * 100 / 24) / 100));
+                if (mark.fill === fill) continue;
+                const center = mark.position * bank.width;
+                left = Math.min(left, center - 60);
+                right = Math.max(right, center + 60);
+                mark.fill = fill;
+                if (fill === 1) cleared.splice(i, 1);
+            }
+            if (right > left) textureBank(bank, step / 100, left, right);
+        };
+
+        const scatterSnow = (center, offsetX, offsetY, sweep) => {
+            const position = center / bank.width;
+            const nearby = cleared.find(mark => Math.abs(mark.position * bank.width - center) < 24);
+            if (nearby && time - nearby.at < 7) return;
+            const start = Math.max(0, center - 43);
+            const span = Math.min(bank.width, center + 43) - start;
+            const volume = span * bank.height * Math.min(bank.step / 100, nearby?.fill ?? 1);
+            if (nearby) cleared.splice(cleared.indexOf(nearby), 1);
+            cleared.push({ position, at: time });
+            if (motion.matches) return;
+            const amount = Math.max(2, Math.round(volume * density * (.011 + Math.random() * .024)));
+            const impulse = .6 + Math.random() * .85;
+
+            for (let i = 0; i < amount && powder.length < 100; i++) {
+                const x = bank.x + start + Math.random() * span;
+                powder.push({
+                    x: x - offsetX, y: bank.y - offsetY - Math.random() * bank.height,
+                    vx: sweep + ((x - bank.x - center) * .42 + Math.random() * 42 - 21) * impulse,
+                    vy: -Math.random() * 48 * impulse, radius: .55 + Math.random() ** 2 * 2.1,
+                    life: .48 + Math.random() * .66
+                });
+            }
+        };
+
+        const brushSnow = (event) => {
+            if (!snowEnabled || document.hidden || !event.isPrimary) return;
+            const finger = event.pointerType === 'touch';
+            if (finger && event.type === 'pointerdown') touch = { id: event.pointerId };
+            if (finger && touch?.id !== event.pointerId) return;
+            if (!finger && event.type === 'pointermove' && (motion.matches ||
+                (!event.movementX && !event.movementY))) return;
+            if (event.pointerType === 'mouse' && !motion.matches) {
+                pointer = { x: event.clientX, y: event.clientY };
+            }
+            if (!bank || event.target.closest?.('#site-nav, #gf-theme-switch, #mobile-nav')) return;
+            const reach = finger ? 12 : 3;
+            if (event.pageX < bank.x - reach || event.pageX > bank.x + bank.width + reach ||
+                event.pageY < bank.y - bank.height - reach || event.pageY > bank.y + reach) {
+                if (finger) touch.center = undefined;
+                return;
+            }
+            const center = Math.max(0, Math.min(bank.width, event.pageX - bank.x));
+            const previous = finger ? touch.center ?? center : center;
+            if (finger) touch.center = center;
+            const delta = center - previous;
+            const sweep = Math.max(-35, Math.min(35, finger ? delta : event.movementX || 0));
+            const steps = Math.max(1, Math.ceil(Math.abs(delta) / 24));
+            for (let i = 1; i <= steps; i++) {
+                scatterSnow(previous + delta * i / steps, event.pageX - event.clientX,
+                    event.pageY - event.clientY, sweep);
+            }
+            if (motion.matches) growBank();
+        };
+        const endBrush = (event) => {
+            if (touch?.id === event.pointerId) touch = null;
+        };
+
+        const paintPowder = (dt) => {
+            if (!powder.length) return;
+            ctx.save();
+            ctx.fillStyle = '#fff';
+            ctx.strokeStyle = dark ? '#ffffff80' : '#77859b88';
+            ctx.lineWidth = .85;
+            for (let i = powder.length - 1; i >= 0; i--) {
+                const p = powder[i];
+                p.life -= dt;
+                if (p.life <= 0) {
+                    powder.splice(i, 1);
+                    continue;
+                }
+                p.vy += 260 * dt;
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                ctx.globalAlpha = Math.min(.9, p.life * 1.5);
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius, 0, turn);
+                ctx.fill();
+                ctx.stroke();
+            }
+            ctx.restore();
+        };
+
+        const paint = (dt) => {
+            time += dt;
+            const wind = 5 * Math.sin(time * .21) + 2 * Math.sin(time * .57);
+            ctx.clearRect(0, 0, width, height);
+            growBank();
+            paintPowder(dt);
+            ctx.fillStyle = ctx.strokeStyle = color;
+            ctx.shadowColor = chalk && !dark ? '#475569cc' : 'transparent';
+            ctx.shadowBlur = chalk && !dark ? 1.2 : 0;
+            const response = 1 - Math.exp(-9 * dt);
+            const range = 112;
+            for (const flake of flakes) {
+                const sway = Math.sin(time * (.6 + flake.radius * .25) + flake.phase);
+                let pushX = 0, pushY = 0;
+                if (pointer) {
+                    const dx = flake.x * (width + 12) - 6 - pointer.x;
+                    const dy = flake.y * (height + 12) - 6 - pointer.y;
+                    const distance = Math.hypot(dx, dy);
+                    if (distance < range) {
+                        const force = 235 * (1 - distance / range) ** 2 / Math.max(distance, 1);
+                        pushX = dx * force;
+                        pushY = dy * force;
+                    }
+                }
+                flake.vx += (pushX - flake.vx) * response;
+                flake.vy += (pushY - flake.vy) * response;
+                flake.x += dt * (wind + 6 * sway + flake.vx) / (width + 12);
+                flake.y += dt * (flake.speed + flake.vy) / (height + 12);
+                if (flake.y >= 1) {
+                    flake.y -= 1;
+                    flake.vx = flake.vy = 0;
+                    flake.x = Math.random();
+                }
+                flake.x -= Math.floor(flake.x);
+                const x = flake.x * (width + 12) - 6;
+                const y = flake.y * (height + 12) - 6;
+                const glint = Math.max(0, Math.sin(time * 1.4 + flake.phase)) ** 12;
+                ctx.globalAlpha = contrast * (flake.opacity + .09 * glint);
+                ctx.beginPath();
+                if (flake.crystal) {
+                    ctx.save();
+                    ctx.translate(x, y);
+                    ctx.rotate(flake.phase + .22 * sway);
+                    ctx.lineCap = 'round';
+                    ctx.lineJoin = 'round';
+                    ctx.lineWidth = 1.1;
+                    for (let arm = 0; arm < 6; arm++) {
+                        ctx.moveTo(0, 0);
+                        ctx.lineTo(0, 4.5);
+                        ctx.moveTo(-1.1, 3.6);
+                        ctx.lineTo(0, 2.5);
+                        ctx.lineTo(1.1, 3.6);
+                        ctx.rotate(turn / 6);
+                    }
+                    ctx.stroke();
+                    ctx.restore();
+                } else {
+                    ctx.arc(x, y, flake.radius, 0, turn);
+                    ctx.fill();
+                }
+            }
+        };
+
+        const tick = (now) => {
+            frame = requestAnimationFrame(tick);
+            const elapsed = now - last;
+            if (last && elapsed < 1000 / 60 - 1) return;
+            slowFrames = elapsed > 55 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
+            if (slowFrames >= 15 && density > .4) {
+                density = Math.max(.4, density * .75);
+                viewportDirty = true;
+                slowFrames = 0;
+            }
+            if (viewportDirty) resize();
+            paint(last ? Math.min(elapsed, 80) / 1000 : 0);
+            last = now;
+        };
+
+        const refresh = () => {
+            cancelAnimationFrame(frame);
+            last = 0;
+            clearPointer();
+            if (document.hidden || !snowEnabled) return;
+            resize();
+            layoutDirty = true;
+            if (motion.matches) powder.length = 0;
+            paint(0);
+            drifts.style.transitionDuration = canvas.style.transitionDuration = motion.matches ? '0s' : '.45s';
+            drifts.style.opacity = canvas.style.opacity = '1';
+            if (!motion.matches) frame = requestAnimationFrame(tick);
+        };
+
+        const onViewportResize = () => {
+            if (document.hidden || !snowEnabled) return;
+            if (motion.matches) return refresh();
+            // Mobile address bars resize the viewport throughout a swipe.
+            viewportDirty = true;
+            if (width !== window.innerWidth || !layoutObserver) layoutDirty = true;
+        };
+
+        const updateColors = () => {
+            dark = root.dataset.theme === 'dark';
+            chalk = root.dataset.themeVariant === 'chalkboard';
+            color = chalk ? '#ffffff' : (dark ? '#e5f3ff' : '#638bb2');
+            layoutDirty = true;
+            contrast = dark ? (root.dataset.themeVariant === 'full-dark' ? .85 : 1) : (chalk ? 1.35 : .78);
+            if (motion.matches && snowEnabled && !document.hidden) paint(0);
+        };
+
+        const layoutObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
+            layoutDirty = true;
+            if (motion.matches && snowEnabled && !document.hidden) growBank();
+        }) : null;
+        if (header) layoutObserver?.observe(header);
+        if (headerContent && headerContent !== header) layoutObserver?.observe(headerContent);
+
+        const dispose = () => {
+            window.clearTimeout(removal);
+            cancelAnimationFrame(frame);
+            motion.removeEventListener('change', refresh);
+            document.removeEventListener('visibilitychange', onVisibility);
+            layoutObserver?.disconnect();
+            drifts.remove();
+            header?.removeAttribute('data-gfplus-frost');
+            window.removeEventListener('blur', clearPointer);
+            document.removeEventListener('pointerleave', clearPointer);
+            document.removeEventListener('pointerup', endBrush, true);
+            document.removeEventListener('pointercancel', endBrush, true);
+            document.removeEventListener('pointermove', brushSnow, true);
+            document.removeEventListener('pointerdown', brushSnow, true);
+            window.removeEventListener('resize', onViewportResize);
+            canvas.remove();
+            canvas.width = canvas.height = 0;
+            snowLayer = null;
+        };
+        const onVisibility = () => snowEnabled ? refresh() : dispose();
+
+        document.body.append(drifts, canvas);
+        header?.setAttribute('data-gfplus-frost', '');
+        window.addEventListener('blur', clearPointer);
+        document.addEventListener('pointerleave', clearPointer);
+        motion.addEventListener('change', refresh);
+        document.addEventListener('visibilitychange', onVisibility);
+        document.addEventListener('pointerup', endBrush, { passive: true, capture: true });
+        document.addEventListener('pointercancel', endBrush, { passive: true, capture: true });
+        document.addEventListener('pointermove', brushSnow, { passive: true, capture: true });
+        document.addEventListener('pointerdown', brushSnow, { passive: true, capture: true });
+        window.addEventListener('resize', onViewportResize);
+        updateColors();
+        return {
+            updateColors,
+            dispose,
+            show() {
+                window.clearTimeout(removal);
+                // Establish the initial opacity before the first fade-in.
+                void getComputedStyle(canvas).opacity;
+                refresh();
+            },
+            hide() {
+                window.clearTimeout(removal);
+                cancelAnimationFrame(frame);
+                if (document.hidden || motion.matches) return dispose();
+                drifts.style.opacity = canvas.style.opacity = '0';
+                removal = window.setTimeout(dispose, 480);
+            }
+        };
+    };
+
     const themeSwitchHosts = [];
 
+    const syncFrost = () => {
+        if (!frostActive) {
+            snowLayer?.dispose();
+        } else if (snowEnabled) {
+            snowLayer ||= createSnowLayer();
+            snowLayer?.show();
+        } else {
+            snowLayer?.hide();
+        }
+        themeSwitchHosts.forEach(host => host.syncFrostOption());
+    };
+
+    const toggleFrost = () => {
+        if (!frostActive) return;
+        snowEnabled = !snowEnabled;
+        try {
+            localStorage.setItem(SNOW_STORAGE_KEY, String(snowEnabled));
+        } catch {
+            // Keep the manual choice for this page if storage is unavailable.
+        }
+        syncFrost();
+    };
+
+    const onFrostPreference = (event) => {
+        if (event.storageArea !== localStorage || (event.key !== SNOW_STORAGE_KEY && event.key !== null)) return;
+        const enabled = event.newValue !== 'false';
+        if (snowEnabled === enabled) return;
+        snowEnabled = enabled;
+        syncFrost();
+    };
+
+    const initFrostCalendar = () => {
+        let timer;
+        const checkSeason = () => {
+            window.clearTimeout(timer);
+            const now = new Date();
+            const year = now.getFullYear();
+            const start = new Date(year, 11, 1);
+            const end = new Date(year, 0, 15);
+            const active = FROST_DEV_MODE || now < end || now >= start;
+
+            if (active !== frostActive) {
+                frostActive = active;
+                snowEnabled = active && localStorage.getItem(SNOW_STORAGE_KEY) !== 'false';
+                if (active) window.addEventListener('storage', onFrostPreference);
+                else window.removeEventListener('storage', onFrostPreference);
+                syncFrost();
+            }
+
+            if (FROST_DEV_MODE) return;
+            // Local midnight, including DST. Browsers cap a timeout at ~24.8 days.
+            const next = now < end ? end : now < start ? start : new Date(year + 1, 0, 15);
+            timer = window.setTimeout(checkSeason, Math.min(next - now, 2147483647));
+        };
+
+        checkSeason();
+        if (FROST_DEV_MODE) return;
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) checkSeason();
+        });
+        window.addEventListener('pageshow', event => {
+            if (event.persisted) checkSeason();
+        });
+    };
+
     const syncThemeSwitchHosts = (theme, variant = currentThemeVariant) => {
+        snowLayer?.updateColors();
         themeSwitchHosts.forEach((host) => {
             host.setAttribute('theme', theme);
             host.setAttribute('resolved-theme', resolveTheme(theme));
@@ -1838,6 +2434,120 @@ License: BSD 3-Clause
         systemThemeQuery?.addListener?.(syncSystemTheme);
     }
 
+    const createFrostOption = (shadow, variantMenu, description) => {
+        const style = document.createElement('style');
+        style.textContent = `
+            .frost-separator {
+                height: 1px;
+                margin: 4px 2px 6px;
+                background: var(--menu-border);
+            }
+            .snow-option {
+                --ice: #24679d;
+                --ridge: #4787bf;
+                overflow: hidden;
+                background: linear-gradient(110deg, #70bfff12, #69b8ff29);
+                box-shadow: inset 0 0 0 1px #619ad538;
+            }
+            :host([resolved-theme="dark"]) .snow-option {
+                --ice: #acddff;
+                --ridge: #83caff;
+            }
+            .snow-option[aria-checked="true"] {
+                background: linear-gradient(110deg, #65baff20, #63bdff45);
+            }
+            .snow-option:hover, .snow-option:focus-visible {
+                box-shadow: inset 0 0 0 1px var(--ridge);
+            }
+            .snow-option .variant-label { color: var(--ice); }
+            .frost-landscape {
+                position: absolute;
+                bottom: 1px;
+                right: 37px;
+                width: 82px;
+                height: 40px;
+                color: var(--ridge);
+                fill: currentColor;
+                stroke: none;
+                pointer-events: none;
+                opacity: .48;
+            }
+            .snow-option[aria-checked="true"] .frost-landscape { opacity: .95; }
+            .snow-icon {
+                padding: 2px;
+                stroke-width: 1.65;
+                stroke-linecap: round;
+                stroke-linejoin: round;
+                color: var(--ice);
+                background: var(--menu-bg);
+            }
+            .snow-option[aria-checked="true"] .snow-icon {
+                color: #fff;
+                background: linear-gradient(145deg, #6688ac, #355578);
+                border-color: #547599;
+            }
+            .snow-track {
+                flex: 0 0 28px;
+                padding: 2px;
+                box-sizing: border-box;
+                background: var(--button-color);
+                border-radius: 999px;
+            }
+            .snow-track::before {
+                content: "";
+                display: block;
+                width: 12px;
+                height: 12px;
+                border-radius: 50%;
+                background: var(--thumb-bg);
+            }
+            .snow-option[aria-checked="true"] .snow-track {
+                background: var(--ice);
+            }
+            .snow-option[aria-checked="true"] .snow-track::before {
+                transform: translateX(12px);
+            }
+            @media (prefers-reduced-motion: no-preference) {
+                .snow-track::before { transition: transform .16s ease; }
+            }
+        `;
+        shadow.append(style);
+        variantMenu.insertAdjacentHTML('beforeend', `
+            <div class="frost-separator" role="separator"></div>
+            <button class="variant-option snow-option" type="button" role="menuitemcheckbox">
+                <svg class="variant-swatch snow-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 1.5v21M9.3 4l2.7 2.7L14.7 4M9.3 20l2.7-2.7 2.7 2.7"/>
+                    <path transform="rotate(60 12 12)" d="M12 1.5v21M9.3 4l2.7 2.7L14.7 4M9.3 20l2.7-2.7 2.7 2.7"/>
+                    <path transform="rotate(120 12 12)" d="M12 1.5v21M9.3 4l2.7 2.7L14.7 4M9.3 20l2.7-2.7 2.7 2.7"/>
+                </svg>
+                <span class="variant-label">Frost</span>
+                <svg class="frost-landscape" viewBox="0 0 82 40" aria-hidden="true">
+                    <path opacity=".2" d="M0 40 22 22 32 30 49 12 61 26 70 21 82 40Z"/>
+                    <path opacity=".4" d="M9 40 32 31 49 12 44 26 51 24 61 34 68 30 82 40Z"/>
+                    <path fill="white" d="m39 23 10-11 9 10-6-3-3 4-2-4Z"/>
+                    <path opacity=".55" d="M0 40 24 34 33 37 56 28 75 40Z"/>
+                    <path d="m29 7 1 4 4 1-4 1-1 4-1-4-4-1 4-1Z"/>
+                    <circle cx="13" cy="18" r="1"/><circle cx="42" cy="7" r=".8"/>
+                    <circle cx="63" cy="13" r="1.2"/><circle cx="72" cy="6" r=".8"/>
+                </svg>
+                <span class="snow-track" aria-hidden="true"></span>
+            </button>
+        `);
+        const separator = variantMenu.querySelector('.frost-separator');
+        const button = variantMenu.querySelector('.snow-option');
+        button.title = description;
+        button.setAttribute('aria-description', description);
+        button.addEventListener('click', toggleFrost);
+        return {
+            button,
+            remove() {
+                separator.remove();
+                button.remove();
+                style.remove();
+            }
+        };
+    };
+
     const createThemeSwitchHost = (hostId, options = {}) => {
         if (document.getElementById(hostId)) {
             return null;
@@ -1854,7 +2564,8 @@ License: BSD 3-Clause
         host.style.justifyContent = options.justifyContent || 'flex-start';
 
         const shadow = host.attachShadow({ mode: 'open' });
-        const themeTranslations = getUserNavI18n(getCurrentLocale());
+        const locale = getCurrentLocale();
+        const themeTranslations = getUserNavI18n(locale);
         const variantTranslations = themeTranslations.themeVariants || USER_NAV_I18N.en.themeVariants;
 
         shadow.innerHTML = `
@@ -2173,8 +2884,7 @@ License: BSD 3-Clause
         </div>
     `;
 
-        const modeLocale = getCurrentLocale();
-        const modeLabels = THEME_MODE_I18N[modeLocale] || THEME_MODE_I18N[modeLocale.split('-')[0]] || THEME_MODE_I18N.en;
+        const modeLabels = getTranslation(THEME_MODE_I18N, locale);
         ['light', 'system', 'dark'].forEach((mode, index) => {
             const button = shadow.querySelector(`button[data-theme-value="${mode}"]`);
             button.setAttribute('aria-label', modeLabels[index]);
@@ -2221,6 +2931,19 @@ License: BSD 3-Clause
         const closeVariantMenu = () => {
             variantMenu.hidden = true;
             variantToggle.setAttribute('aria-expanded', 'false');
+        };
+
+        let frostOption;
+        host.syncFrostOption = () => {
+            if (frostActive) {
+                frostOption ||= createFrostOption(shadow, variantMenu, themeTranslations.frostDescription);
+                frostOption.button.setAttribute('aria-checked', String(snowEnabled));
+            } else if (frostOption) {
+                if (shadow.activeElement === frostOption.button) variantToggle.focus();
+                frostOption.remove();
+                frostOption = null;
+            }
+            positionMobileVariantMenu();
         };
 
         const syncButtons = () => {
@@ -2279,6 +3002,7 @@ License: BSD 3-Clause
         host.setAttribute('resolved-theme', resolveTheme(currentTheme));
         host.setAttribute('theme-variant', currentThemeVariant);
         host.syncThemeButtons = syncButtons;
+        if (frostActive) host.syncFrostOption();
         syncButtons();
         return host;
     };
@@ -2332,6 +3056,54 @@ License: BSD 3-Clause
         return true;
     };
 
+    const NAVIGATION_I18N = {
+        "en": { pageTop: "Go to the top of the page", pageBottom: "Go to the bottom of the page", moreNavigation: "More navigation options" },
+        "fr": { pageTop: "Aller en haut de la page", pageBottom: "Aller en bas de la page", moreNavigation: "Plus d’options de navigation" },
+        "es": { pageTop: "Ir al inicio de la página", pageBottom: "Ir al final de la página", moreNavigation: "Más opciones de navegación" },
+        "de": { pageTop: "Zum Seitenanfang", pageBottom: "Zum Seitenende", moreNavigation: "Weitere Navigationsoptionen" },
+        "it": { pageTop: "Vai all’inizio della pagina", pageBottom: "Vai alla fine della pagina", moreNavigation: "Altre opzioni di navigazione" },
+        "pt": { pageTop: "Ir para o início da página", pageBottom: "Ir para o fim da página", moreNavigation: "Mais opções de navegação" },
+        "ru": { pageTop: "Перейти в начало страницы", pageBottom: "Перейти в конец страницы", moreNavigation: "Дополнительные параметры навигации" },
+        "ja": { pageTop: "ページの先頭へ移動", pageBottom: "ページの末尾へ移動", moreNavigation: "その他のナビゲーション項目" },
+        "zh-CN": { pageTop: "转到页面顶部", pageBottom: "转到页面底部", moreNavigation: "更多导航选项" },
+        "zh-TW": { pageTop: "前往頁面頂端", pageBottom: "前往頁面底端", moreNavigation: "更多導覽選項" },
+        "ar": { pageTop: "الانتقال إلى أعلى الصفحة", pageBottom: "الانتقال إلى أسفل الصفحة", moreNavigation: "المزيد من خيارات التنقل" },
+        "hi": { pageTop: "पेज के शीर्ष पर जाएँ", pageBottom: "पेज के अंत में जाएँ", moreNavigation: "नेविगेशन के और विकल्प" },
+        "bn": { pageTop: "পৃষ্ঠার শুরুতে যান", pageBottom: "পৃষ্ঠার শেষে যান", moreNavigation: "আরও নেভিগেশন বিকল্প" },
+        "ur": { pageTop: "صفحے کے آغاز پر جائیں", pageBottom: "صفحے کے آخر میں جائیں", moreNavigation: "نیویگیشن کے مزید اختیارات" },
+        "ml": { pageTop: "പേജിന്റെ മുകളിലേക്ക് പോകുക", pageBottom: "പേജിന്റെ താഴേക്ക് പോകുക", moreNavigation: "കൂടുതൽ നാവിഗേഷൻ ഓപ്ഷനുകൾ" },
+        "ko": { pageTop: "페이지 맨 위로 이동", pageBottom: "페이지 맨 아래로 이동", moreNavigation: "추가 탐색 옵션" },
+        "tr": { pageTop: "Sayfanın başına git", pageBottom: "Sayfanın sonuna git", moreNavigation: "Diğer gezinme seçenekleri" },
+        "pl": { pageTop: "Przejdź na początek strony", pageBottom: "Przejdź na koniec strony", moreNavigation: "Więcej opcji nawigacji" },
+        "nl": { pageTop: "Ga naar de bovenkant van de pagina", pageBottom: "Ga naar de onderkant van de pagina", moreNavigation: "Meer navigatieopties" },
+        "sv": { pageTop: "Gå till sidans början", pageBottom: "Gå till sidans slut", moreNavigation: "Fler navigeringsalternativ" },
+        "ro": { pageTop: "Mergi la începutul paginii", pageBottom: "Mergi la sfârșitul paginii", moreNavigation: "Mai multe opțiuni de navigare" },
+        "vi": { pageTop: "Đi đến đầu trang", pageBottom: "Đi đến cuối trang", moreNavigation: "Thêm tùy chọn điều hướng" },
+        "id": { pageTop: "Ke bagian atas halaman", pageBottom: "Ke bagian bawah halaman", moreNavigation: "Opsi navigasi lainnya" },
+        "ms": { pageTop: "Pergi ke bahagian atas halaman", pageBottom: "Pergi ke bahagian bawah halaman", moreNavigation: "Lagi pilihan navigasi" },
+        "be": { pageTop: "Перайсці ў пачатак старонкі", pageBottom: "Перайсці ў канец старонкі", moreNavigation: "Дадатковыя параметры навігацыі" },
+        "nb": { pageTop: "Gå til toppen av siden", pageBottom: "Gå til bunnen av siden", moreNavigation: "Flere navigasjonsvalg" },
+        "bg": { pageTop: "Към началото на страницата", pageBottom: "Към края на страницата", moreNavigation: "Още опции за навигация" },
+        "hr": { pageTop: "Idi na vrh stranice", pageBottom: "Idi na dno stranice", moreNavigation: "Više mogućnosti navigacije" },
+        "cs": { pageTop: "Přejít na začátek stránky", pageBottom: "Přejít na konec stránky", moreNavigation: "Další možnosti navigace" },
+        "da": { pageTop: "Gå til toppen af siden", pageBottom: "Gå til bunden af siden", moreNavigation: "Flere navigationsmuligheder" },
+        "eo": { pageTop: "Iri al la komenco de la paĝo", pageBottom: "Iri al la fino de la paĝo", moreNavigation: "Pliaj navigaj opcioj" },
+        "fil": { pageTop: "Pumunta sa itaas ng pahina", pageBottom: "Pumunta sa ibaba ng pahina", moreNavigation: "Higit pang opsyon sa pag-navigate" },
+        "fi": { pageTop: "Siirry sivun alkuun", pageBottom: "Siirry sivun loppuun", moreNavigation: "Lisää siirtymisvaihtoehtoja" },
+        "ckb": { pageTop: "بڕۆ بۆ سەرەوەی پەڕەکە", pageBottom: "بڕۆ بۆ خوارەوەی پەڕەکە", moreNavigation: "هەڵبژاردەی زیاتری گەڕان" },
+        "ka": { pageTop: "გვერდის დასაწყისში გადასვლა", pageBottom: "გვერდის ბოლოში გადასვლა", moreNavigation: "ნავიგაციის დამატებითი პარამეტრები" },
+        "el": { pageTop: "Μετάβαση στην αρχή της σελίδας", pageBottom: "Μετάβαση στο τέλος της σελίδας", moreNavigation: "Περισσότερες επιλογές πλοήγησης" },
+        "he": { pageTop: "מעבר לראש הדף", pageBottom: "מעבר לתחתית הדף", moreNavigation: "אפשרויות ניווט נוספות" },
+        "hu": { pageTop: "Ugrás az oldal tetejére", pageBottom: "Ugrás az oldal aljára", moreNavigation: "További navigációs lehetőségek" },
+        "mr": { pageTop: "पृष्ठाच्या सुरुवातीला जा", pageBottom: "पृष्ठाच्या शेवटी जा", moreNavigation: "आणखी नेव्हिगेशन पर्याय" },
+        "ne": { pageTop: "पृष्ठको शीर्षमा जानुहोस्", pageBottom: "पृष्ठको अन्त्यमा जानुहोस्", moreNavigation: "थप नेभिगेसन विकल्पहरू" },
+        "sr": { pageTop: "Иди на врх странице", pageBottom: "Иди на дно странице", moreNavigation: "Више опција за навигацију" },
+        "sk": { pageTop: "Prejsť na začiatok stránky", pageBottom: "Prejsť na koniec stránky", moreNavigation: "Ďalšie možnosti navigácie" },
+        "ug": { pageTop: "بەتنىڭ بېشىغا يۆتكىلىش", pageBottom: "بەتنىڭ ئاخىرىغا يۆتكىلىش", moreNavigation: "تېخىمۇ كۆپ يولباشلاش تاللانمىلىرى" },
+        "uk": { pageTop: "Перейти на початок сторінки", pageBottom: "Перейти в кінець сторінки", moreNavigation: "Додаткові параметри навігації" },
+        "th": { pageTop: "ไปที่ด้านบนของหน้า", pageBottom: "ไปที่ด้านล่างของหน้า", moreNavigation: "ตัวเลือกการนำทางเพิ่มเติม" }
+    };
+
     const initMobileNavLayout = () => {
         const mobileNav = document.querySelector('#mobile-nav nav');
         if (!mobileNav) {
@@ -2365,6 +3137,7 @@ License: BSD 3-Clause
 
         const toggleButton = document.createElement('button');
         toggleButton.id = 'gf-mobile-primary-nav-toggle';
+        toggleButton.setAttribute('aria-label', getTranslation(NAVIGATION_I18N, getCurrentLocale()).moreNavigation);
         toggleButton.type = 'button';
         toggleButton.textContent = '+';
         toggleButton.setAttribute('aria-expanded', 'false');
@@ -2376,6 +3149,7 @@ License: BSD 3-Clause
 
         const secondaryNav = document.createElement('div');
         secondaryNav.id = 'gf-mobile-secondary-nav';
+        toggleButton.setAttribute('aria-controls', secondaryNav.id);
         secondaryNav.className = 'collapsed';
 
         const divider = document.createElement('div');
@@ -2413,7 +3187,8 @@ License: BSD 3-Clause
 
     const createSidebarScrollButton = (direction) => {
         const isTop = direction === 'top';
-        const label = isTop ? 'Aller en haut de la page' : 'Aller en bas de la page';
+        const labels = getTranslation(NAVIGATION_I18N, getCurrentLocale());
+        const label = isTop ? labels.pageTop : labels.pageBottom;
         const button = document.createElement('button');
         button.className = 'gf-sidebar-scroll-button';
         button.type = 'button';
@@ -2460,7 +3235,7 @@ License: BSD 3-Clause
         const activeLink = Array.from(setGroup.querySelectorAll('a[href]')).find((link) => {
             try {
                 return new URL(link.href, window.location.href).searchParams.get('set') === activeSetId;
-            } catch (error) {
+            } catch {
                 return false;
             }
         });
@@ -2484,17 +3259,13 @@ License: BSD 3-Clause
     };
 
     const SIDEBAR_STICKY_GAP = 16;
-    const MOBILE_SIDEBAR_STUCK_CLASS = 'gfplus-mobile-sidebar-stuck';
+    const desktopSidebar = window.matchMedia('(min-width: 801px)');
     let smartSidebarItems = [];
     let smartSidebarFrame = 0;
-    let smartSidebarLastScrollY = window.scrollY;
+    let smartSidebarLastScrollY = 0;
     let smartSidebarResizeObserver = null;
-    let smartSidebarInitialized = false;
-    let mobileSidebarFrame = 0;
-    let mobileSidebarInitialized = false;
-    let mobileSidebarResizeObserver = null;
+    let smartSidebarNeedsMeasure = true;
     let mobileSidebarDragState = null;
-    let mobileSidebarPlaceholder = null;
     let mobileSidebarSuppressClickUntil = 0;
     let mobileSidebarCommitting = false;
     const MOBILE_SIDEBAR_DRAG_ACTIVATION_DISTANCE = 8;
@@ -2503,124 +3274,73 @@ License: BSD 3-Clause
     const clampSidebarTop = (value, min, max) => Math.max(min, Math.min(max, value));
 
     const updateSmartSidebarPositions = () => {
-        cancelAnimationFrame(smartSidebarFrame);
         smartSidebarFrame = 0;
+        if (!desktopSidebar.matches) return;
+
         const scrollY = window.scrollY;
-        const scrollDelta = scrollY - smartSidebarLastScrollY;
-        const desktop = window.matchMedia('(min-width: 801px)').matches;
+        const delta = scrollY - smartSidebarLastScrollY;
+        smartSidebarLastScrollY = scrollY;
+        if (smartSidebarNeedsMeasure || !smartSidebarResizeObserver) {
+            const viewportHeight = window.innerHeight;
+            smartSidebarItems.forEach((item) => {
+                const rect = item.sidebar.getBoundingClientRect();
+                item.minTop = Math.min(SIDEBAR_STICKY_GAP, viewportHeight - rect.height - SIDEBAR_STICKY_GAP);
+                item.initialTop = rect.top;
+            });
+            smartSidebarNeedsMeasure = false;
+        }
 
         smartSidebarItems.forEach((item) => {
-            const { sidebar } = item;
-            if (!desktop) {
-                sidebar.style.removeProperty('--gfplus-sidebar-sticky-top');
-                item.top = SIDEBAR_STICKY_GAP;
-                return;
-            }
-
-            const sidebarHeight = sidebar.offsetHeight;
-            const maxTop = SIDEBAR_STICKY_GAP;
-            const minTop = Math.min(maxTop, window.innerHeight - sidebarHeight - SIDEBAR_STICKY_GAP);
-
-            if (sidebarHeight <= window.innerHeight - (SIDEBAR_STICKY_GAP * 2)) {
-                item.top = maxTop;
-            } else if (!Number.isFinite(item.top)) {
-                item.top = clampSidebarTop(sidebar.getBoundingClientRect().top, minTop, maxTop);
-            } else {
-                item.top = clampSidebarTop(item.top - scrollDelta, minTop, maxTop);
-            }
-
-            sidebar.style.setProperty('--gfplus-sidebar-sticky-top', `${item.top}px`);
+            const next = item.top === null ? item.initialTop : item.top - delta;
+            const top = clampSidebarTop(next, item.minTop, SIDEBAR_STICKY_GAP);
+            if (top === item.top) return;
+            item.top = top;
+            // Keep the changing inset local instead of invalidating an inherited custom property.
+            item.sidebar.style.top = `${top}px`;
         });
-
-        smartSidebarLastScrollY = scrollY;
     };
 
     const scheduleSmartSidebarUpdate = () => {
-        if (smartSidebarFrame) {
-            return;
+        if (!smartSidebarFrame && desktopSidebar.matches) {
+            smartSidebarFrame = requestAnimationFrame(updateSmartSidebarPositions);
         }
-        smartSidebarFrame = requestAnimationFrame(updateSmartSidebarPositions);
+    };
+
+    const measureSmartSidebar = () => {
+        smartSidebarNeedsMeasure = true;
+        scheduleSmartSidebarUpdate();
+    };
+
+    const syncSidebarMode = () => {
+        if (desktopSidebar.matches) {
+            window.addEventListener('scroll', scheduleSmartSidebarUpdate, { passive: true });
+            smartSidebarLastScrollY = window.scrollY;
+            measureSmartSidebar();
+        } else {
+            window.removeEventListener('scroll', scheduleSmartSidebarUpdate);
+            smartSidebarItems.forEach((item) => {
+                if (item.top !== null) item.sidebar.style.top = item.originalTop;
+                item.top = null;
+            });
+        }
     };
 
     const initSmartSidebar = () => {
         const sidebars = Array.from(document.querySelectorAll('.sidebar'));
-        if (!sidebars.length) {
-            return;
-        }
+        if (!sidebars.length || smartSidebarItems.length) return;
 
         smartSidebarItems = sidebars.map((sidebar) => ({
             sidebar,
-            top: Number.NaN
+            originalTop: sidebar.style.top,
+            top: null
         }));
-        smartSidebarLastScrollY = window.scrollY;
-
-        if (!smartSidebarInitialized) {
-            window.addEventListener('scroll', updateSmartSidebarPositions, { passive: true });
-            window.addEventListener('resize', scheduleSmartSidebarUpdate, { passive: true });
-            smartSidebarInitialized = true;
-        }
-
+        desktopSidebar.addEventListener('change', syncSidebarMode);
+        window.addEventListener('resize', measureSmartSidebar, { passive: true });
         if (typeof ResizeObserver === 'function') {
-            if (smartSidebarResizeObserver) {
-                smartSidebarResizeObserver.disconnect();
-            }
-            smartSidebarResizeObserver = new ResizeObserver(scheduleSmartSidebarUpdate);
-            sidebars.forEach((sidebar) => smartSidebarResizeObserver.observe(sidebar));
+            smartSidebarResizeObserver = new ResizeObserver(measureSmartSidebar);
+            sidebars.forEach((sidebar) => smartSidebarResizeObserver.observe(sidebar, { box: 'border-box' }));
         }
-
-        scheduleSmartSidebarUpdate();
-    };
-
-    const updateMobileSidebarStickiness = () => {
-        cancelAnimationFrame(mobileSidebarFrame);
-        mobileSidebarFrame = 0;
-        const mobile = window.matchMedia('(max-width: 800px)').matches;
-        const anchor = document.querySelector('.sidebarred');
-        const panel = anchor?.querySelector('#listing-options-sidebar, .sidebar');
-        const openButton = anchor?.querySelector('.open-sidebar');
-        // During an opening drag the panel is visible, but the fixed button still
-        // needs its placeholder until the native control commits the new state.
-        const sidebarClosed = openButton?.classList.contains('sidebar-collapsed')
-            ?? panel?.classList.contains('collapsed') ?? true;
-
-        if (!mobile || !anchor || !panel) {
-            root.classList.remove(MOBILE_SIDEBAR_STUCK_CLASS);
-            if (mobileSidebarPlaceholder) {
-                mobileSidebarPlaceholder.style.display = 'none';
-            }
-            return;
-        }
-
-        const stuck = root.classList.contains(MOBILE_SIDEBAR_STUCK_CLASS);
-        const anchorTop = anchor.getBoundingClientRect().top + window.scrollY;
-        // Match the CSS .75rem fixed inset in both directions: no delayed release.
-        const stickyTop = (parseFloat(getComputedStyle(root).fontSize) || 16) * .75;
-        const shouldStick = window.scrollY + stickyTop >= anchorTop;
-
-        if (sidebarClosed && openButton && !mobileSidebarPlaceholder) {
-            mobileSidebarPlaceholder = document.createElement('span');
-            mobileSidebarPlaceholder.className = 'gfplus-mobile-sidebar-placeholder';
-            openButton.before(mobileSidebarPlaceholder);
-        }
-
-        if (mobileSidebarPlaceholder && openButton && sidebarClosed) {
-            const buttonStyle = getComputedStyle(openButton);
-            mobileSidebarPlaceholder.style.width = `${openButton.offsetWidth}px`;
-            mobileSidebarPlaceholder.style.height = `${openButton.offsetHeight}px`;
-            mobileSidebarPlaceholder.style.marginLeft = buttonStyle.marginLeft;
-            mobileSidebarPlaceholder.style.marginRight = buttonStyle.marginRight;
-            mobileSidebarPlaceholder.style.marginTop = buttonStyle.marginTop;
-            mobileSidebarPlaceholder.style.marginBottom = buttonStyle.marginBottom;
-            mobileSidebarPlaceholder.style.display = shouldStick ? 'block' : 'none';
-        } else if (mobileSidebarPlaceholder) {
-            mobileSidebarPlaceholder.style.display = 'none';
-        }
-
-        if (shouldStick === stuck) {
-            return;
-        }
-
-        root.classList.toggle(MOBILE_SIDEBAR_STUCK_CLASS, shouldStick);
+        syncSidebarMode();
     };
 
     const getMobileSidebarElements = () => {
@@ -2650,20 +3370,6 @@ License: BSD 3-Clause
         }
     };
 
-    const restoreMobileSidebarViewport = (state) => {
-        if (!state.horizontal) return;
-        updateMobileSidebarStickiness();
-        // Flush the final layout before restoring scroll anchoring.
-        state.panel.getBoundingClientRect();
-        window.scrollTo({ left: state.scrollX, top: state.scrollY, behavior: 'instant' });
-        if (state.overflowAnchor) {
-            root.style.setProperty('overflow-anchor', state.overflowAnchor, state.overflowAnchorPriority);
-        } else {
-            root.style.removeProperty('overflow-anchor');
-        }
-        updateMobileSidebarStickiness();
-    };
-
     const resetMobileSidebarDrag = () => {
         const state = mobileSidebarDragState;
         if (!state) return;
@@ -2671,7 +3377,6 @@ License: BSD 3-Clause
         if (state.startsClosed) state.panel.classList.add('collapsed');
         clearMobileSidebarDragStyles(state.panel);
         releaseMobileSidebarPointer(state);
-        restoreMobileSidebarViewport(state);
     };
 
     const settleMobileSidebar = (state, open) => {
@@ -2704,7 +3409,6 @@ License: BSD 3-Clause
                 panel.classList.add('collapsed');
             }
             clearMobileSidebarDragStyles(panel);
-            restoreMobileSidebarViewport(state);
         };
         panel.addEventListener('transitionend', finish);
         finishTimer = window.setTimeout(finish, 240);
@@ -2738,11 +3442,6 @@ License: BSD 3-Clause
                 return;
             }
             state.horizontal = true;
-            state.scrollX = window.scrollX;
-            state.scrollY = window.scrollY;
-            state.overflowAnchor = root.style.getPropertyValue('overflow-anchor');
-            state.overflowAnchorPriority = root.style.getPropertyPriority('overflow-anchor');
-            root.style.setProperty('overflow-anchor', 'none', 'important');
             clearMobileSidebarControlFocus(state.panel);
             state.captureTarget.setPointerCapture?.(state.pointerId);
         }
@@ -2789,7 +3488,19 @@ License: BSD 3-Clause
     };
 
     const bindMobileSidebarSwipe = () => {
-        const { panel, openButton } = getMobileSidebarElements();
+        const { anchor, panel, openButton } = getMobileSidebarElements();
+        const content = openButton?.parentElement;
+        if (HAS_BASE_THEME && panel && content?.matches('.sidebarred-main-content')
+            && content.parentElement === anchor && !openButton.hasAttribute('data-gfplus-swipe-bound')) {
+            // A sticky float still narrows adjacent lists, even when hidden.
+            const mobile = window.matchMedia('(max-width: 800px)');
+            const placeToggle = () => {
+                if (mobile.matches) content.before(openButton);
+                else if (openButton.parentElement !== content) content.prepend(openButton);
+            };
+            mobile.addEventListener('change', placeToggle);
+            placeToggle();
+        }
         [openButton, panel].filter(Boolean).forEach((target) => {
             if (target.getAttribute('data-gfplus-swipe-bound') === 'true') return;
             target.setAttribute('data-gfplus-swipe-bound', 'true');
@@ -2806,51 +3517,14 @@ License: BSD 3-Clause
                 if (event.target === mobileSidebarDragState?.captureTarget) cancel(event);
             });
             target.addEventListener('click', handleMobileSidebarClick, true);
-            // Native click/keyboard handlers update collapsed and ARIA state first.
-            target.addEventListener('click', scheduleMobileSidebarStickiness);
-            target.addEventListener('keydown', scheduleMobileSidebarStickiness);
         });
-    };
-
-    const scheduleMobileSidebarStickiness = () => {
-        if (mobileSidebarFrame) {
-            return;
-        }
-        mobileSidebarFrame = requestAnimationFrame(updateMobileSidebarStickiness);
-    };
-
-    const initMobileSidebarStickiness = () => {
-        if (!document.querySelector('.sidebarred .sidebar, .sidebarred .open-sidebar')) {
-            return;
-        }
-
-        if (!mobileSidebarInitialized) {
-            window.addEventListener('scroll', updateMobileSidebarStickiness, { passive: true });
-            window.addEventListener('resize', scheduleMobileSidebarStickiness, { passive: true });
-            mobileSidebarInitialized = true;
-        }
-
-        bindMobileSidebarSwipe();
-
-        if (typeof ResizeObserver === 'function') {
-            if (mobileSidebarResizeObserver) {
-                mobileSidebarResizeObserver.disconnect();
-            }
-
-            mobileSidebarResizeObserver = new ResizeObserver(scheduleMobileSidebarStickiness);
-            document.querySelectorAll('.sidebarred, .sidebarred .sidebar').forEach((element) => {
-                mobileSidebarResizeObserver.observe(element);
-            });
-        }
-
-        scheduleMobileSidebarStickiness();
     };
 
     const readSidebarGroupStates = () => {
         try {
             const storedStates = JSON.parse(localStorage.getItem(SIDEBAR_GROUP_STATE_KEY) || '{}');
             return storedStates && typeof storedStates === 'object' ? storedStates : {};
-        } catch (error) {
+        } catch {
             return {};
         }
     };
@@ -2860,7 +3534,7 @@ License: BSD 3-Clause
             const states = readSidebarGroupStates();
             states[groupKey] = collapsed;
             localStorage.setItem(SIDEBAR_GROUP_STATE_KEY, JSON.stringify(states));
-        } catch (error) {
+        } catch {
             // The controls still work when storage is unavailable.
         }
     };
@@ -2905,6 +3579,7 @@ License: BSD 3-Clause
         "he": ["בהיר", "מערכת", "כהה"],
         "hu": ["Világos", "Rendszer", "Sötét"],
         "mr": ["उजळ", "सिस्टम", "गडद"],
+        "ne": ["उज्यालो", "प्रणालीअनुसार", "गाढा"],
         "sr": ["Svetlo", "Sistem", "Tamno"],
         "sk": ["Svetlý", "Systém", "Tmavý"],
         "ug": ["يورۇق", "سىستېما", "قاراڭغۇ"],
@@ -2952,6 +3627,7 @@ License: BSD 3-Clause
         "he": ["סרגל כלי עיצוב", "הרחבה", "צמצום"],
         "hu": ["Formázási eszköztár", "Kibontás", "Összecsukás"],
         "mr": ["स्वरूपन साधनपट्टी", "विस्तृत करा", "संक्षिप्त करा"],
+        "ne": ["ढाँचा मिलाउने उपकरणपट्टी", "विस्तार गर्नुहोस्", "खुम्च्याउनुहोस्"],
         "sr": ["Traka za formatiranje", "Proširi", "Skupi"],
         "sk": ["Panel formátovania", "Rozbaliť", "Zbaliť"],
         "ug": ["فورماتلاش قورال بالداق", "كېڭەيتىش", "يىغىش"],
@@ -2960,7 +3636,7 @@ License: BSD 3-Clause
     };
     const getAccessibilityI18n = () => {
         const locale = getCurrentLocale();
-        return ACCESSIBILITY_I18N[locale] || ACCESSIBILITY_I18N[locale.split('-')[0]] || ACCESSIBILITY_I18N.en;
+        return getTranslation(ACCESSIBILITY_I18N, locale);
     };
 
     const getSidebarGroupLabel = (group) => {
@@ -3011,7 +3687,7 @@ License: BSD 3-Clause
                 updateSidebarGroupToggle(group, button, willCollapse);
                 saveSidebarGroupState(groupKey, willCollapse);
                 button.blur();
-                scheduleSmartSidebarUpdate();
+                measureSmartSidebar();
             });
 
             row.appendChild(button);
@@ -3490,6 +4166,7 @@ License: BSD 3-Clause
         "he": ["העתקת קוד", "הורדת קוד", "הועתק", "ההעתקה נכשלה"],
         "hu": ["Kód másolása", "Kód letöltése", "Másolva", "A másolás sikertelen"],
         "mr": ["कोड कॉपी करा", "कोड डाउनलोड करा", "कॉपी केले", "कॉपी अयशस्वी"],
+        "ne": ["कोड प्रतिलिपि गर्नुहोस्", "कोड डाउनलोड गर्नुहोस्", "प्रतिलिपि गरियो", "प्रतिलिपि गर्न सकिएन"],
         "sr": ["Kopiraj kod", "Preuzmi kod", "Kopirano", "Kopiranje nije uspelo"],
         "sk": ["Kopírovať kód", "Stiahnuť kód", "Skopírované", "Kopírovanie zlyhalo"],
         "ug": ["كودنى كۆچۈرۈش", "كودنى چۈشۈرۈش", "كۆچۈرۈلدى", "كۆچۈرۈش مەغلۇپ بولدى"],
@@ -3537,6 +4214,7 @@ License: BSD 3-Clause
         "he": ["כל הגרסאות (ZIP)", "מכין ארכיון", "יצירת הארכיון נכשלה", "אין גרסאות זמינות"],
         "hu": ["Összes verzió (ZIP)", "Archívum előkészítése", "Az archívum létrehozása sikertelen", "Nincs elérhető verzió"],
         "mr": ["सर्व आवृत्त्या (ZIP)", "संग्रह तयार होत आहे", "संग्रह तयार करणे अयशस्वी", "कोणतीही आवृत्ती उपलब्ध नाही"],
+        "ne": ["सबै संस्करणहरू (ZIP)", "अभिलेख तयार हुँदै छ", "अभिलेख बनाउन सकिएन", "कुनै संस्करण उपलब्ध छैन"],
         "sr": ["Sve verzije (ZIP)", "Priprema arhive", "Kreiranje arhive nije uspelo", "Nema dostupnih verzija"],
         "sk": ["Všetky verzie (ZIP)", "Príprava archívu", "Vytvorenie archívu zlyhalo", "Nie sú dostupné žiadne verzie"],
         "ug": ["بارلىق نەشرلىرى (ZIP)", "ئارخىپ تەييارلىنىۋاتىدۇ", "ئارخىپ قۇرۇش مەغلۇپ بولدى", "ئىشلەتكىلى بولىدىغان نەشر يوق"],
@@ -3584,6 +4262,7 @@ License: BSD 3-Clause
         "he": ["ביטול ייצוא", "הייצוא בוטל"],
         "hu": ["Exportálás megszakítása", "Exportálás megszakítva"],
         "mr": ["निर्यात रद्द करा", "निर्यात रद्द झाली"],
+        "ne": ["निर्यात रद्द गर्नुहोस्", "निर्यात रद्द गरियो"],
         "sr": ["Otkaži izvoz", "Izvoz je otkazan"],
         "sk": ["Zrušiť export", "Export zrušený"],
         "ug": ["چىقىرىشنى ئەمەلدىن قالدۇرۇش", "چىقىرىش ئەمەلدىن قالدۇرۇلدى"],
@@ -3673,6 +4352,7 @@ License: BSD 3-Clause
         "he": ["חיפוש בקוד", "התוצאה הקודמת", "התוצאה הבאה"],
         "hu": ["Keresés a kódban", "Előző találat", "Következő találat"],
         "mr": ["कोडमध्ये शोधा", "मागील निकाल", "पुढील निकाल"],
+        "ne": ["कोडमा खोज्नुहोस्", "अघिल्लो नतिजा", "अर्को नतिजा"],
         "sr": ["Pretraži kod", "Prethodni rezultat", "Sledeći rezultat"],
         "sk": ["Hľadať v kóde", "Predchádzajúci výskyt", "Nasledujúci výskyt"],
         "ug": ["كودتىن ئىزدەش", "ئالدىنقى نەتىجە", "كېيىنكى نەتىجە"],
@@ -3720,6 +4400,7 @@ License: BSD 3-Clause
         "he": ["גרסה מוצגת", "גרסה שהוצגה בתחילה", "בטעינה…", "לא ניתן לטעון את הגרסה הזו. נסו שוב.", "לא ניתן לטעון את רשימת הגרסאות. נסו שוב.", "ניתוח", "מתבצע ניתוח…", "הניתוח אינו זמין בדפדפן הזה.", "שורות", "גודל ב־UTF-8", "פונקציות שהוצהרו (הערכה)", "תלויות @require", "הרשאות @grant", "אתרים @match", "תחביר JavaScript (גוף הפונקציה)", "תקין", "לא נבדק", "שגיאה", "סגירה", "גודל גופן הקוד בפיקסלים", "גררו או גללו כדי לשנות את הגודל. לחצו כדי להזין ערך.", "הכול (ZIP)", "בחירת גרסאות", "הבחנה בין אותיות גדולות וקטנות", "הדגשת כל השורה", "סגירת החיפוש"],
         "hu": ["Megjelenített verzió", "Eredetileg megjelenített verzió", "Betöltés…", "Nem sikerült betölteni ezt a verziót. Próbáld újra.", "Nem sikerült betölteni a verziólistát. Próbáld újra.", "Elemzés", "Elemzés folyamatban…", "Az elemzés ebben a böngészőben nem érhető el.", "Sorok", "UTF-8-méret", "Deklarált függvények (becslés)", "Függőségek @require", "Engedélyek @grant", "Webhelyek @match", "JavaScript-szintaxis (függvénytörzs)", "Érvényes", "Nincs ellenőrizve", "Hiba", "Bezárás", "A kód betűmérete képpontban", "Húzással vagy görgetéssel állítható. Kattintással megadható az érték.", "Mind (ZIP)", "Verziók kiválasztása", "Kis- és nagybetűk megkülönböztetése", "Teljes sor kiemelése", "Keresés bezárása"],
         "mr": ["दाखवलेली आवृत्ती", "सुरुवातीची आवृत्ती", "लोड होत आहे…", "ही आवृत्ती लोड करता आली नाही. पुन्हा प्रयत्न करा.", "आवृत्त्यांची यादी लोड करता आली नाही. पुन्हा प्रयत्न करा.", "विश्लेषण", "विश्लेषण सुरू आहे…", "या ब्राउझरमध्ये विश्लेषण उपलब्ध नाही.", "ओळी", "UTF-8 आकार", "घोषित फंक्शन्स (अंदाज)", "अवलंबित्वे @require", "परवानग्या @grant", "साइट्स @match", "JavaScript वाक्यरचना (फंक्शनचा मुख्य भाग)", "वैध", "तपासले नाही", "त्रुटी", "बंद करा", "पिक्सेलमध्ये कोडचा फॉन्ट आकार", "आकार बदलण्यासाठी ओढा किंवा स्क्रोल करा. मूल्य लिहिण्यासाठी क्लिक करा.", "सर्व (ZIP)", "आवृत्त्या निवडा", "मोठी आणि लहान अक्षरे वेगळी माना", "संपूर्ण ओळ हायलाइट करा", "शोध बंद करा"],
+        "ne": ["देखाइएको संस्करण", "सुरुको संस्करण", "लोड हुँदै छ…", "यो संस्करण लोड गर्न सकिएन। फेरि प्रयास गर्नुहोस्।", "संस्करणहरूको सूची लोड गर्न सकिएन। फेरि प्रयास गर्नुहोस्।", "विश्लेषण", "विश्लेषण हुँदै छ…", "यो ब्राउजरमा विश्लेषण उपलब्ध छैन।", "पङ्क्तिहरू", "UTF-8 आकार", "घोषित फङ्सनहरू (अनुमानित)", "निर्भरताहरू @require", "अनुमतिहरू @grant", "साइटहरू @match", "JavaScript वाक्यविन्यास (फङ्सनको मुख्य भाग)", "मान्य", "जाँच गरिएको छैन", "त्रुटि", "बन्द गर्नुहोस्", "कोडको अक्षरको आकार पिक्सेलमा", "मिलाउन तान्नुहोस् वा स्क्रोल गर्नुहोस्। सम्पादन गर्न क्लिक गर्नुहोस्।", "सबै (ZIP)", "संस्करणहरू छान्नुहोस्", "ठूला र साना अक्षर छुट्याउनुहोस्", "पूरै पङ्क्ति हाइलाइट गर्नुहोस्", "खोज बन्द गर्नुहोस्"],
         "sr": ["Prikazana verzija", "Prvobitno prikazana verzija", "Učitavanje…", "Ova verzija nije mogla da se učita. Pokušajte ponovo.", "Spisak verzija nije mogao da se učita. Pokušajte ponovo.", "Analiza", "Analiza je u toku…", "Analiza nije dostupna u ovom pregledaču.", "Redovi", "Veličina u UTF-8", "Deklarisane funkcije (procena)", "Zavisnosti @require", "Dozvole @grant", "Sajtovi @match", "JavaScript sintaksa (telo funkcije)", "Ispravna", "Nije proverena", "Greška", "Zatvori", "Veličina fonta koda u pikselima", "Prevucite ili pomerite točkić za podešavanje. Kliknite za unos vrednosti.", "Sve (ZIP)", "Izaberi verzije", "Razlikuj velika i mala slova", "Istakni ceo red", "Zatvori pretragu"],
         "sk": ["Zobrazená verzia", "Pôvodne zobrazená verzia", "Načítava sa…", "Túto verziu sa nepodarilo načítať. Skúste to znova.", "Zoznam verzií sa nepodarilo načítať. Skúste to znova.", "Analýza", "Prebieha analýza…", "Analýza nie je v tomto prehliadači dostupná.", "Riadky", "Veľkosť v UTF-8", "Deklarované funkcie (odhad)", "Závislosti @require", "Oprávnenia @grant", "Weby @match", "Syntax JavaScriptu (telo funkcie)", "Platná", "Neoverená", "Chyba", "Zavrieť", "Veľkosť písma kódu v pixeloch", "Veľkosť upravíte potiahnutím alebo kolieskom. Kliknutím zadáte hodnotu.", "Všetky (ZIP)", "Vybrať verzie", "Rozlišovať malé a veľké písmená", "Zvýrazniť celý riadok", "Zavrieť vyhľadávanie"],
         "ug": ["كۆرسىتىلگەن نەشرى", "دەسلەپكى نەشرى", "يۈكلىنىۋاتىدۇ…", "بۇ نەشرىنى يۈكلىگىلى بولمىدى. قايتا سىناڭ.", "نەشر تىزىملىكىنى يۈكلىگىلى بولمىدى. قايتا سىناڭ.", "تەھلىل", "تەھلىل قىلىنىۋاتىدۇ…", "بۇ توركۆرگۈچتە تەھلىل ئىشلەتكىلى بولمايدۇ.", "قۇرلار", "UTF-8 دىكى چوڭلۇقى", "ئېلان قىلىنغان فۇنكسىيەلەر (مۆلچەر)", "بېقىندىلىقلار @require", "ئىجازەتلەر @grant", "تور بېكەتلىرى @match", "JavaScript گرامماتىكىسى (فۇنكسىيە گەۋدىسى)", "ئىناۋەتلىك", "تەكشۈرۈلمىدى", "خاتالىق", "تاقاش", "كود خەت چوڭلۇقى (پىكسېل)", "چوڭلۇقنى تەڭشەش ئۈچۈن سۆرەڭ ياكى سىيرىڭ. قىممەت كىرگۈزۈش ئۈچۈن چېكىڭ.", "ھەممىسى (ZIP)", "نەشرلەرنى تاللاش", "چوڭ ۋە كىچىك ھەرپلەرنى پەرقلەندۈرۈش", "پۈتۈن قۇرنى گەۋدىلەندۈرۈش", "ئىزدەشنى تاقاش"],
@@ -3733,7 +4414,7 @@ License: BSD 3-Clause
             analysis, working, unavailable, lines, size, functions,
             imports, grants, matches, syntax, valid, syntaxUnavailable, syntaxError,
             close, fontSize, fontHint, zipAll, zipChoose, matchCase, wholeLine, closeSearch
-        ] = CODE_WORKSPACE_I18N[locale] || CODE_WORKSPACE_I18N[locale.split('-')[0]] || CODE_WORKSPACE_I18N.en;
+        ] = getTranslation(CODE_WORKSPACE_I18N, locale);
         return {
             version, original, loading, failed, versionError,
             analysis, working, unavailable, lines, size, functions,
@@ -3742,13 +4423,34 @@ License: BSD 3-Clause
         };
     };
 
+    const readCodePreference = (key, fallback) => {
+        try {
+            return localStorage.getItem(key) || fallback;
+        } catch {
+            return fallback;
+        }
+    };
+
+    const saveCodePreference = (key, value) => {
+        try {
+            localStorage.setItem(key, value);
+        } catch (error) {
+            reportStorageErrorOnce('save code preferences', error);
+        }
+    };
+
+    const exportFileStem = (value, fallback, limit) => {
+        const safe = Array.from(String(value || fallback), char =>
+            char.charCodeAt(0) < 32 || /[\\/:*?"<>|]/.test(char) ? '_' : char
+        ).join('');
+        return safe.trim().slice(0, limit) || fallback;
+    };
+
     const initCodeWorkspace = ({ pre, group, downloadGroup, displayGroup, locale, labels: t, onCodeChange }) => {
         const root = document.querySelector('#script-content');
         const match = location.pathname.match(/\/scripts\/(\d+)(?:[-/]|$)/);
         if (!root || !match) return;
         const scriptId = match[1];
-        const readPreference = (key, fallback) => { try { return localStorage.getItem(key) || fallback; } catch { return fallback; } };
-        const savePreference = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
         const make = (tag, className, text) => { const el = document.createElement(tag); if (className) el.className = className; if (text != null) el.textContent = text; return el; };
         const style = make('style');
         style.textContent = `
@@ -3822,7 +4524,7 @@ License: BSD 3-Clause
         fontInput.setAttribute('aria-label', t.fontSize);
         fontControl.title = t.fontHint;
         const defaultSize = 14;
-        const savedSize = Number(readPreference('gfplus-code-font-size', String(defaultSize)));
+        const savedSize = Number(readCodePreference('gfplus-code-font-size', String(defaultSize)));
         const clampSize = value => Math.max(minSize, Math.min(maxSize, value));
         let fontSize = Number.isFinite(savedSize) && savedSize >= minSize && savedSize <= maxSize ? Math.round(savedSize) : defaultSize;
         let fontSyncTimer = 0;
@@ -3838,7 +4540,7 @@ License: BSD 3-Clause
             pre.style.setProperty('--hljs-line-height', `${Math.round(fontSize * 1.7)}px`);
             clearTimeout(fontSyncTimer);
             if (persist) {
-                savePreference('gfplus-code-font-size', String(fontSize));
+                saveCodePreference('gfplus-code-font-size', String(fontSize));
                 fontSyncTimer = window.setTimeout(scheduleLineNumberSync, 120);
             }
         };
@@ -3898,7 +4600,7 @@ License: BSD 3-Clause
             fontControl.classList.remove('is-dragging');
             if (moved) {
                 positionStrip(fontSize);
-                savePreference('gfplus-code-font-size', String(fontSize));
+                saveCodePreference('gfplus-code-font-size', String(fontSize));
                 clearTimeout(fontSyncTimer);
                 scheduleLineNumberSync();
             }
@@ -3991,7 +4693,9 @@ License: BSD 3-Clause
                         if (!/^\d+$/.test(id || '') || !filename) return;
                         const option=make('option','',`${entry.version || id}${entry.created_at ? ' · '+String(entry.created_at).slice(0,10) : ''}`); option.value=id;
                         option.dataset.url=new URL(`/scripts/${scriptId}/${id}/${filename}`,`https://update.${url.hostname}`).href; fragment.append(option);
-                    } catch {}
+                    } catch {
+                        return;
+                    }
                 });
                 versions.replaceChildren(original,fragment); versions.value=lastVersion; versionsLoaded=true; versions.title=t.version;
             } catch { versions.title=t.versionError; }
@@ -4029,14 +4733,36 @@ License: BSD 3-Clause
                     functions += (line.match(/\bfunction\s*\*?\s*[\w$]*\s*\(/g) || []).length;
                 }
                 let syntax = null;
-                if (!isStyle) { try { new Function(code); syntax = {valid:true}; } catch (error) { if (error instanceof SyntaxError) syntax = {valid:false, message:String(error.message)}; } }
+                if (!isStyle && self.acorn) {
+                    // Match the existing function-body grammar without compiling the submitted code.
+                    const source = `function () {\n${code}\n}`;
+                    try {
+                        const body = self.acorn.parseExpressionAt(source, 0, { ecmaVersion: 'latest' });
+                        if (body.end !== source.length) throw new SyntaxError("Unexpected token '}'");
+                        syntax = { valid: true };
+                    } catch (error) {
+                        if (error instanceof SyntaxError) {
+                            const message = error.message.replace(/ \((\d+):(\d+)\)$/, (_, line, column) =>
+                                ` (${Math.max(1, Number(line) - 1)}:${column})`);
+                            syntax = { valid: false, message };
+                        }
+                    }
+                }
                 self.postMessage({lineCount, bytes:new TextEncoder().encode(code).byteLength, functions, metadata, syntax});
             };
         };
         const analyzeCode = () => {
             if (worker) { worker.terminate(); worker=null; if (workerUrl) URL.revokeObjectURL(workerUrl); workerUrl=null; results.replaceChildren(); }
             try {
-                workerUrl=URL.createObjectURL(new Blob([`(${analyzeSource.toString()})();`],{type:'text/javascript'})); worker=new Worker(workerUrl);
+                let parser = '';
+                try {
+                    if (typeof GM_getResourceText === 'function') parser = GM_getResourceText('gfAcorn') || '';
+                } catch {
+                    // Keep statistics and metadata available if the parser is missing.
+                }
+                const workerSource = new Blob([parser, '\n;', `(${analyzeSource.toString()})();`], { type: 'text/javascript' });
+                workerUrl = URL.createObjectURL(workerSource);
+                worker = new Worker(workerUrl);
                 showError(t.working);
                 const finish=() => { worker?.terminate(); worker=null; URL.revokeObjectURL(workerUrl); workerUrl=null; };
                 worker.onerror=() => { finish(); showError(t.unavailable); };
@@ -4103,10 +4829,10 @@ License: BSD 3-Clause
         if (!controls || !pre || controls.hasAttribute('data-gfplus-code-tools')) return;
         const locale = getCurrentLocale();
         const labels = getCodeWorkspaceLabels(locale);
-        const [copyLabel, downloadLabel, copiedLabel, failedLabel] = CODE_TOOLS_I18N[locale] || CODE_TOOLS_I18N[locale.split('-')[0]] || CODE_TOOLS_I18N.en;
-        const [archiveLabel, preparingLabel, archiveFailedLabel, noVersionsLabel] = CODE_ARCHIVE_I18N[locale] || CODE_ARCHIVE_I18N[locale.split('-')[0]] || CODE_ARCHIVE_I18N.en;
-        const [searchLabel, previousLabel, nextLabel] = CODE_SEARCH_I18N[locale] || CODE_SEARCH_I18N[locale.split('-')[0]] || CODE_SEARCH_I18N.en;
-        const [cancelLabel, cancelledLabel] = CODE_EXPORT_PROGRESS_I18N[locale] || CODE_EXPORT_PROGRESS_I18N[locale.split('-')[0]] || CODE_EXPORT_PROGRESS_I18N.en;
+        const [copyLabel, downloadLabel, copiedLabel, failedLabel] = getTranslation(CODE_TOOLS_I18N, locale);
+        const [archiveLabel, preparingLabel, archiveFailedLabel, noVersionsLabel] = getTranslation(CODE_ARCHIVE_I18N, locale);
+        const [searchLabel, previousLabel, nextLabel] = getTranslation(CODE_SEARCH_I18N, locale);
+        const [cancelLabel, cancelledLabel] = getTranslation(CODE_EXPORT_PROGRESS_I18N, locale);
         const style = document.createElement('style');
         style.textContent = `
             .gf-code-tools-row { display: flex; flex-wrap: wrap; align-items: flex-end; column-gap: .65rem; row-gap: .4rem; margin-block: .65rem 0; }
@@ -4223,8 +4949,10 @@ License: BSD 3-Clause
         addFormat('original', isStyle() ? '.user.css' : '.user.js');
         addFormat('plain', isStyle() ? '.css' : '.js');
         addFormat('text', '.txt');
-        try { const saved = localStorage.getItem('gfplus-code-export-format'); if (['original', 'plain', 'text'].includes(saved)) format.value = saved; } catch {}
-        format.addEventListener('change', () => { try { localStorage.setItem('gfplus-code-export-format', format.value); } catch {} });
+        const formatKey = 'gfplus-code-export-format';
+        const savedFormat = readCodePreference(formatKey, 'original');
+        if (['original', 'plain', 'text'].includes(savedFormat)) format.value = savedFormat;
+        format.addEventListener('change', () => saveCodePreference(formatKey, format.value));
         const exportExtension = (original) => format.value === 'text' ? '.txt' : format.value === 'plain' ? (original.endsWith('.css') ? '.css' : '.js') : original;
         copy.addEventListener('click', async () => {
             try {
@@ -4238,7 +4966,7 @@ License: BSD 3-Clause
             const code = getCodeTextFromPre(pre);
             const originalExtension = isStyle() ? '.user.css' : '.user.js';
             const nameMatch = code.match(/^\s*\/\/\s*@name\s+(.+)$/m) || code.match(/^\s*\*\s*@name\s+(.+)$/m);
-            const base = (nameMatch?.[1] || 'script').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').trim().slice(0, 120) || 'script';
+            const base = exportFileStem(nameMatch?.[1], 'script', 120);
             const objectUrl = URL.createObjectURL(new Blob([code], { type: 'text/plain;charset=utf-8' }));
             const link = document.createElement('a'); link.href = objectUrl; link.download = `${base}${exportExtension(originalExtension)}`;
             document.body.appendChild(link); link.click(); link.remove();
@@ -4329,7 +5057,7 @@ License: BSD 3-Clause
                             if (!filename) throw new Error('Missing code filename');
                             const downloadUrl = new URL(`/scripts/${scriptId}/${versionId}/${filename}`, `https://update.${codeUrl.hostname}`);
                             const bytes = await request(downloadUrl, 'bytes');
-                            const versionName = String(version.version || 'version').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').trim().slice(0, 80) || 'version';
+                            const versionName = exportFileStem(version.version, 'version', 80);
                             const extension = /\.user\.css$/i.test(codeUrl.pathname) ? '.user.css' : /\.user\.js$/i.test(codeUrl.pathname) ? '.user.js' : '.js';
                             files[index] = { name: `${versionId}-${versionName}${exportExtension(extension)}`, bytes };
                             complete++;
@@ -4552,7 +5280,7 @@ License: BSD 3-Clause
         controls.appendChild(actions); controls.setAttribute('data-gfplus-code-tools', 'done');
     };
 
-    // Script Logos
+    // Script logos
     const SCRIPT_LOGO_ATTR = 'data-gfplus-logo';
     const SCRIPT_TITLE_CONTENT_CLASS = 'gf-script-title-content';
     const scriptMetadataCache = new Map();
@@ -4575,7 +5303,7 @@ License: BSD 3-Clause
 
         try {
             return new URL(iconUrl, baseUrl).href;
-        } catch (error) {
+        } catch {
             return iconUrl;
         }
     };
@@ -4646,7 +5374,7 @@ License: BSD 3-Clause
                         return metadata;
                     }
                 }
-            } catch (error) {
+            } catch {
                 // Fall back to a full response below.
             }
 
@@ -4655,7 +5383,7 @@ License: BSD 3-Clause
                 if (response.ok) {
                     return extractScriptMetadata(await response.text(), codeUrl);
                 }
-            } catch (error) {
+            } catch {
                 // The caller renders its existing fallback or unavailable state.
             }
 
@@ -4978,7 +5706,7 @@ License: BSD 3-Clause
         scriptLogoObserver.observe(document.body, { childList: true, subtree: true });
     };
 
-    // Script Cards And Detail Actions
+    // Script cards and detail actions
     const SCRIPT_CARD_ACTIONS_ATTR = 'data-gfplus-actions';
     const SCRIPT_DETAIL_ACTIONS_ATTR = 'data-gfplus-detail-actions';
     const SCRIPT_DETAIL_ACTIONS_CONTAINER_ID = 'gfplus-script-detail-actions';
@@ -5012,7 +5740,6 @@ License: BSD 3-Clause
         console.warn(`GreasyFork Premium: unable to ${operation}.`, error);
     };
 
-    const getCurrentLocale = () => (window.location.pathname.match(/^\/([a-z]{2,3}(?:-(?:[A-Z]{2}|[0-9]{3}))?)(?:\/|$)/) || [null, 'en'])[1];
     const buildFavoriteHtmlHeaders = () => ({
         Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
     });
@@ -5631,6 +6358,26 @@ License: BSD 3-Clause
 
         applyFavoriteIds(favoriteIds);
     };
+    const getInstallUrl = (value, scriptId) => {
+        if (!value) return null;
+        try {
+            const url = new URL(value, location.href);
+            if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
+            const path = url.pathname.match(/^\/scripts\/(\d+)(?:-[^/]+)?\/(?:code\/|\d+\/)?[^/]+\.(?:js|css)$/i);
+            if (!path || Number(path[1]) !== scriptId) return null;
+
+            const suffix = url.pathname + url.search + url.hash;
+            switch (url.hostname) {
+                case 'update.greasyfork.org': return 'https://update.greasyfork.org' + suffix;
+                case 'update.sleazyfork.org': return 'https://update.sleazyfork.org' + suffix;
+                case 'greasyfork.org': return 'https://greasyfork.org' + suffix;
+                case 'sleazyfork.org': return 'https://sleazyfork.org' + suffix;
+                default: return null;
+            }
+        } catch {
+            return null;
+        }
+    };
     const createScriptInstallButton = (codeUrl, locale) => {
         const installLabel = getUserNavI18n(locale).install || 'Install';
         const installButton = document.createElement('a');
@@ -6205,12 +6952,14 @@ License: BSD 3-Clause
             detailButton.setAttribute('aria-label', shouldOpen ? i18n.hideDetails : i18n.showDetails);
 
             if (shouldOpen) {
+                const sidebarToggle = panel.closest('.sidebarred')?.querySelector('.open-sidebar');
                 let placeholder = null;
                 let frame = 0;
                 const restoreToActions = () => {
                     if (!placeholder) return;
                     detailButton.classList.remove('gf-script-detail-floating');
-                    ['left', 'top', 'width', 'height'].forEach((property) => detailButton.style.removeProperty(property));
+                    detailButton.style.removeProperty('left');
+                    detailButton.style.removeProperty('top');
                     placeholder.replaceWith(detailButton);
                     placeholder = null;
                 };
@@ -6229,28 +6978,30 @@ License: BSD 3-Clause
                     }
                     const origin = anchor.getBoundingClientRect();
                     const limit = 12;
-                    if (origin.top >= limit) {
+                    const toggle = sidebarToggle && !desktopSidebar.matches
+                        ? sidebarToggle.getBoundingClientRect() : null;
+                    const gap = 8;
+                    const rightEdge = toggle?.width ? toggle.left - gap : Infinity;
+                    const clearance = toggle?.width ? toggle.bottom + gap : limit;
+                    if (origin.top >= limit && (origin.top >= clearance || origin.right <= rightEdge)) {
                         restoreToActions();
                         return;
                     }
+                    const bounds = panel.getBoundingClientRect();
                     if (!placeholder) {
                         placeholder = document.createElement('span');
                         placeholder.className = 'gf-script-detail-placeholder';
                         placeholder.setAttribute('aria-hidden', 'true');
-                        placeholder.style.width = `${origin.width}px`;
-                        placeholder.style.height = `${origin.height}px`;
                         detailButton.replaceWith(placeholder);
                         detailButton.classList.add('gf-script-detail-floating');
                         document.body.appendChild(detailButton);
                     }
-                    const bounds = panel.getBoundingClientRect();
                     const progress = Math.max(0, Math.min(1, (limit - origin.top) / 120));
-                    const targetX = bounds.right - origin.width;
-                    const top = Math.min(limit, Math.max(bounds.bottom, origin.bottom) - origin.height);
-                    detailButton.style.left = `${origin.left + (targetX - origin.left) * progress}px`;
+                    const targetX = Math.min(bounds.right, rightEdge) - origin.width;
+                    const left = origin.left + (targetX - origin.left) * progress;
+                    const top = Math.max(origin.top, Math.min(limit, bounds.bottom - origin.height));
+                    detailButton.style.left = `${Math.min(left, rightEdge - origin.width)}px`;
                     detailButton.style.top = `${top}px`;
-                    detailButton.style.width = `${origin.width}px`;
-                    detailButton.style.height = `${origin.height}px`;
                 };
                 const schedulePosition = () => {
                     if (!frame) frame = requestAnimationFrame(updatePosition);
@@ -6429,7 +7180,6 @@ License: BSD 3-Clause
             }
 
             const article = listItem.querySelector('article');
-            const codeUrl = listItem.getAttribute('data-code-url');
             const scriptLink = listItem.querySelector('a.script-link[href*="/scripts/"]');
             const scriptUrl = scriptLink?.href ? new URL(scriptLink.href, window.location.href).toString() : '';
             const scriptId = Number.parseInt(listItem.getAttribute('data-script-id') || '', 10);
@@ -6441,6 +7191,7 @@ License: BSD 3-Clause
             actions.className = 'gf-script-card-actions';
             let extraInfoPanel = null;
             const notePanel = createScriptNotePanel(locale, scriptId);
+            const codeUrl = getInstallUrl(listItem.getAttribute('data-code-url'), scriptId);
             if (codeUrl) {
                 actions.appendChild(createScriptInstallButton(codeUrl, locale));
             }
@@ -6480,7 +7231,7 @@ License: BSD 3-Clause
         const detailActionsTarget = getScriptDetailActionsContainer();
         if (detailActionsTarget && detailActionsTarget.getAttribute(SCRIPT_DETAIL_ACTIONS_ATTR) !== 'done') {
             const scriptId = getCurrentPageScriptId();
-            const codeUrl = getCurrentPageCodeUrl();
+            const codeUrl = getInstallUrl(getCurrentPageCodeUrl(), scriptId);
             const hasNativeInstallArea = Boolean(document.getElementById('install-area'));
             if (Number.isFinite(scriptId) && !detailActionsTarget.querySelector(`.gf-script-star-button[data-script-id="${scriptId}"]`)) {
                 const notePanel = createScriptNotePanel(locale, scriptId);
@@ -6514,7 +7265,7 @@ License: BSD 3-Clause
         scriptCardActionsObserver.observe(document.body, { childList: true, subtree: true });
     };
 
-    // User Navigation And Translations
+    // User navigation and translations
     const USER_NAV_I18N = {
         'en': {
             editor: {
@@ -6551,6 +7302,7 @@ License: BSD 3-Clause
             },
             install: 'Install',
             themeToggle: 'Toggle theme',
+            frostDescription: 'Snow effect',
             themeVariants: {
                 menu: 'Theme styles',
                 normal: 'Classic',
@@ -6628,6 +7380,7 @@ License: BSD 3-Clause
             },
             install: 'Installer',
             themeToggle: 'Changer de thème',
+            frostDescription: 'Effet de neige',
             themeVariants: {
                 menu: 'Styles de thème',
                 normal: 'Classique',
@@ -6705,6 +7458,7 @@ License: BSD 3-Clause
             },
             install: 'Instalar',
             themeToggle: 'Cambiar tema',
+            frostDescription: 'Efecto de nieve',
             themeVariants: { menu: 'Estilos de tema', normal: 'Clásico', fullDark: 'Negro profundo', chalkboard: 'Chalkboard' },
             density: { label: 'Densidad', compact: 'Compacta', comfortable: 'Cómoda', detailed: 'Detallada' },
             permissions: 'Permisos',
@@ -6777,6 +7531,7 @@ License: BSD 3-Clause
             },
             install: 'Installieren',
             themeToggle: 'Design wechseln',
+            frostDescription: 'Schneeeffekt',
             themeVariants: { menu: 'Themenstile', normal: 'Klassisch', fullDark: 'Tiefschwarz', chalkboard: 'Chalkboard' },
             density: { label: 'Dichte', compact: 'Kompakt', comfortable: 'Komfortabel', detailed: 'Detailliert' },
             permissions: 'Berechtigungen',
@@ -6849,6 +7604,7 @@ License: BSD 3-Clause
             },
             install: 'Installare',
             themeToggle: 'Cambia tema',
+            frostDescription: 'Effetto neve',
             themeVariants: { menu: 'Stili del tema', normal: 'Classico', fullDark: 'Nero profondo', chalkboard: 'Chalkboard' },
             density: { label: 'Densità', compact: 'Compatta', comfortable: 'Confortevole', detailed: 'Dettagliata' },
             permissions: 'Autorizzazioni',
@@ -6921,6 +7677,7 @@ License: BSD 3-Clause
             },
             install: 'Instalar',
             themeToggle: 'Mudar tema',
+            frostDescription: 'Efeito de neve',
             themeVariants: { menu: 'Estilos de tema', normal: 'Clássico', fullDark: 'Preto profundo', chalkboard: 'Chalkboard' },
             density: { label: 'Densidade', compact: 'Compacta', comfortable: 'Confortável', detailed: 'Detalhada' },
             permissions: 'Permissões',
@@ -6993,6 +7750,7 @@ License: BSD 3-Clause
             },
             install: 'Установить',
             themeToggle: 'Переключить тему',
+            frostDescription: 'Эффект снега',
             themeVariants: { menu: 'Стили темы', normal: 'Классическая', fullDark: 'Глубокий чёрный', chalkboard: 'Chalkboard' },
             density: { label: 'Плотность', compact: 'Компактный', comfortable: 'Комфортный', detailed: 'Подробный' },
             permissions: 'Разрешения',
@@ -7065,6 +7823,7 @@ License: BSD 3-Clause
             },
             install: 'インストール',
             themeToggle: 'テーマを切り替え',
+            frostDescription: '雪のエフェクト',
             themeVariants: { menu: 'テーマスタイル', normal: 'クラシック', fullDark: 'ディープブラック', chalkboard: 'Chalkboard' },
             density: { label: '表示密度', compact: 'コンパクト', comfortable: '標準', detailed: '詳細' },
             permissions: '権限',
@@ -7137,6 +7896,7 @@ License: BSD 3-Clause
             },
             install: '安装',
             themeToggle: '切换主题',
+            frostDescription: '飘雪效果',
             themeVariants: { menu: '主题样式', normal: '经典', fullDark: '深黑', chalkboard: 'Chalkboard' },
             density: { label: '密度', compact: '紧凑', comfortable: '舒适', detailed: '详细' },
             permissions: '权限',
@@ -7209,6 +7969,7 @@ License: BSD 3-Clause
             },
             install: '安裝',
             themeToggle: '切換主題',
+            frostDescription: '飄雪效果',
             themeVariants: { menu: '主題樣式', normal: '經典', fullDark: '深黑', chalkboard: 'Chalkboard' },
             density: { label: '密度', compact: '緊湊', comfortable: '舒適', detailed: '詳細' },
             permissions: '權限',
@@ -7281,6 +8042,7 @@ License: BSD 3-Clause
             },
             install: 'تثبيت',
             themeToggle: 'تبديل المظهر',
+            frostDescription: 'تأثير الثلج',
             themeVariants: { menu: 'أنماط السمة', normal: 'كلاسيكي', fullDark: 'أسود عميق', chalkboard: 'Chalkboard' },
             density: { label: 'الكثافة', compact: 'مضغوط', comfortable: 'مريح', detailed: 'مفصل' },
             permissions: 'الأذونات',
@@ -7353,6 +8115,7 @@ License: BSD 3-Clause
             },
             install: 'इंस्टॉल करें',
             themeToggle: 'थीम बदलें',
+            frostDescription: 'बर्फ़बारी का प्रभाव',
             themeVariants: { menu: 'थीम शैलियाँ', normal: 'क्लासिक', fullDark: 'गहरा काला', chalkboard: 'Chalkboard' },
             density: { label: 'घनत्व', compact: 'संक्षिप्त', comfortable: 'आरामदायक', detailed: 'विस्तृत' },
             permissions: 'अनुमतियाँ',
@@ -7424,6 +8187,7 @@ License: BSD 3-Clause
             },
             install: 'ইনস্টল করুন',
             themeToggle: 'থিম বদলান',
+            frostDescription: 'তুষারপাতের প্রভাব',
             themeVariants: { menu: 'থিমের ধরন', normal: 'ক্লাসিক', fullDark: 'গভীর কালো', chalkboard: 'Chalkboard' },
             density: { label: 'ঘনত্ব', compact: 'সংক্ষিপ্ত', comfortable: 'আরামদায়ক', detailed: 'বিস্তারিত' },
             permissions: 'অনুমতিসমূহ',
@@ -7496,6 +8260,7 @@ License: BSD 3-Clause
             },
             install: 'انسٹال کریں',
             themeToggle: 'تھیم تبدیل کریں',
+            frostDescription: 'برف باری کا اثر',
             themeVariants: { menu: 'تھیم کے انداز', normal: 'کلاسک', fullDark: 'گہرا سیاہ', chalkboard: 'Chalkboard' },
             density: { label: 'کثافت', compact: 'مختصر', comfortable: 'آرام دہ', detailed: 'تفصیلی' },
             permissions: 'اجازتیں',
@@ -7568,6 +8333,7 @@ License: BSD 3-Clause
             },
             install: 'ഇൻസ്റ്റാൾ ചെയ്യുക',
             themeToggle: 'തീം മാറ്റുക',
+            frostDescription: 'മഞ്ഞുവീഴ്ചാ പ്രഭാവം',
             themeVariants: { menu: 'തീം ശൈലികൾ', normal: 'ക്ലാസിക്', fullDark: 'കടും കറുപ്പ്', chalkboard: 'Chalkboard' },
             density: { label: 'സാന്ദ്രത', compact: 'ഒതുക്കമുള്ള', comfortable: 'സുഖപ്രദമായ', detailed: 'വിശദമായ' },
             permissions: 'അനുമതികൾ',
@@ -7640,6 +8406,7 @@ License: BSD 3-Clause
             },
             install: '설치',
             themeToggle: '테마 전환',
+            frostDescription: '눈 효과',
             themeVariants: { menu: '테마 스타일', normal: '클래식', fullDark: '딥 블랙', chalkboard: 'Chalkboard' },
             density: { label: '밀도', compact: '좁게', comfortable: '보통', detailed: '자세히' },
             permissions: '권한',
@@ -7712,6 +8479,7 @@ License: BSD 3-Clause
             },
             install: 'Yükle',
             themeToggle: 'Tema değiştir',
+            frostDescription: 'Kar efekti',
             themeVariants: { menu: 'Tema stilleri', normal: 'Klasik', fullDark: 'Derin siyah', chalkboard: 'Chalkboard' },
             density: { label: 'Yoğunluk', compact: 'Kompakt', comfortable: 'Rahat', detailed: 'Ayrıntılı' },
             permissions: 'İzinler',
@@ -7784,6 +8552,7 @@ License: BSD 3-Clause
             },
             install: 'Zainstaluj',
             themeToggle: 'Przełącz motyw',
+            frostDescription: 'Efekt śniegu',
             themeVariants: { menu: 'Style motywu', normal: 'Klasyczny', fullDark: 'Głęboka czerń', chalkboard: 'Chalkboard' },
             density: { label: 'Gęstość', compact: 'Kompaktowy', comfortable: 'Wygodny', detailed: 'Szczegółowy' },
             permissions: 'Uprawnienia',
@@ -7856,6 +8625,7 @@ License: BSD 3-Clause
             },
             install: 'Installeren',
             themeToggle: 'Thema wisselen',
+            frostDescription: 'Sneeuweffect',
             themeVariants: { menu: 'Themastijlen', normal: 'Klassiek', fullDark: 'Diepzwart', chalkboard: 'Chalkboard' },
             density: { label: 'Dichtheid', compact: 'Compact', comfortable: 'Comfortabel', detailed: 'Gedetailleerd' },
             permissions: 'Machtigingen',
@@ -7928,6 +8698,7 @@ License: BSD 3-Clause
             },
             install: 'Installera',
             themeToggle: 'Växla tema',
+            frostDescription: 'Snöeffekt',
             themeVariants: { menu: 'Temastilar', normal: 'Klassisk', fullDark: 'Djupsvart', chalkboard: 'Chalkboard' },
             density: { label: 'Täthet', compact: 'Kompakt', comfortable: 'Bekväm', detailed: 'Detaljerad' },
             permissions: 'Behörigheter',
@@ -8000,6 +8771,7 @@ License: BSD 3-Clause
             },
             install: 'Instalează',
             themeToggle: 'Comută tema',
+            frostDescription: 'Efect de ninsoare',
             themeVariants: { menu: 'Stiluri de temă', normal: 'Clasic', fullDark: 'Negru profund', chalkboard: 'Chalkboard' },
             density: { label: 'Densitate', compact: 'Compact', comfortable: 'Confortabil', detailed: 'Detaliat' },
             permissions: 'Permisiuni',
@@ -8072,6 +8844,7 @@ License: BSD 3-Clause
             },
             install: 'Cài đặt',
             themeToggle: 'Chuyển giao diện',
+            frostDescription: 'Hiệu ứng tuyết rơi',
             themeVariants: { menu: 'Kiểu giao diện', normal: 'Cổ điển', fullDark: 'Đen sâu', chalkboard: 'Chalkboard' },
             density: { label: 'Mật độ', compact: 'Thu gọn', comfortable: 'Thoải mái', detailed: 'Chi tiết' },
             permissions: 'Quyền',
@@ -8144,6 +8917,7 @@ License: BSD 3-Clause
             },
             install: 'Pasang',
             themeToggle: 'Ganti tema',
+            frostDescription: 'Efek salju',
             themeVariants: { menu: 'Gaya tema', normal: 'Klasik', fullDark: 'Hitam pekat', chalkboard: 'Chalkboard' },
             density: { label: 'Kepadatan', compact: 'Ringkas', comfortable: 'Nyaman', detailed: 'Terperinci' },
             permissions: 'Izin',
@@ -8216,6 +8990,7 @@ License: BSD 3-Clause
             },
             install: 'Pasang',
             themeToggle: 'Tukar tema',
+            frostDescription: 'Kesan salji',
             themeVariants: { menu: 'Gaya tema', normal: 'Klasik', fullDark: 'Hitam pekat', chalkboard: 'Chalkboard' },
             density: { label: 'Kepadatan', compact: 'Padat', comfortable: 'Selesa', detailed: 'Terperinci' },
             permissions: 'Kebenaran',
@@ -8288,6 +9063,7 @@ License: BSD 3-Clause
             },
             install: 'Усталяваць',
             themeToggle: 'Пераключыць тэму',
+            frostDescription: 'Эфект снегу',
             themeVariants: { menu: 'Стылі тэмы', normal: 'Класічная', fullDark: 'Глыбокі чорны', chalkboard: 'Chalkboard' },
             density: { label: 'Шчыльнасць', compact: 'Кампактна', comfortable: 'Зручна', detailed: 'Падрабязна' },
             permissions: 'Дазволы',
@@ -8360,6 +9136,7 @@ License: BSD 3-Clause
             },
             install: 'Installer',
             themeToggle: 'Bytt tema',
+            frostDescription: 'Snøeffekt',
             themeVariants: { menu: 'Temastiler', normal: 'Klassisk', fullDark: 'Dypsvart', chalkboard: 'Chalkboard' },
             density: { label: 'Tetthet', compact: 'Kompakt', comfortable: 'Komfortabel', detailed: 'Detaljert' },
             permissions: 'Tillatelser',
@@ -8432,6 +9209,7 @@ License: BSD 3-Clause
             },
             install: 'Инсталиране',
             themeToggle: 'Смяна на темата',
+            frostDescription: 'Ефект на сняг',
             themeVariants: { menu: 'Стилове на темата', normal: 'Класическа', fullDark: 'Дълбоко черно', chalkboard: 'Chalkboard' },
             density: { label: 'Плътност', compact: 'Компактна', comfortable: 'Удобна', detailed: 'Подробна' },
             permissions: 'Разрешения',
@@ -8504,6 +9282,7 @@ License: BSD 3-Clause
             },
             install: 'Instaliraj',
             themeToggle: 'Promijeni temu',
+            frostDescription: 'Efekt snijega',
             themeVariants: { menu: 'Stilovi teme', normal: 'Klasična', fullDark: 'Duboka crna', chalkboard: 'Chalkboard' },
             density: { label: 'Gustoća', compact: 'Kompaktno', comfortable: 'Udobno', detailed: 'Detaljno' },
             permissions: 'Dopuštenja',
@@ -8576,6 +9355,7 @@ License: BSD 3-Clause
             },
             install: 'Nainstalovat',
             themeToggle: 'Přepnout motiv',
+            frostDescription: 'Efekt sněžení',
             themeVariants: { menu: 'Styly motivu', normal: 'Klasický', fullDark: 'Hluboká černá', chalkboard: 'Chalkboard' },
             density: { label: 'Hustota', compact: 'Kompaktní', comfortable: 'Pohodlná', detailed: 'Podrobná' },
             permissions: 'Oprávnění',
@@ -8648,6 +9428,7 @@ License: BSD 3-Clause
             },
             install: 'Installer',
             themeToggle: 'Skift tema',
+            frostDescription: 'Sneeffekt',
             themeVariants: { menu: 'Temastile', normal: 'Klassisk', fullDark: 'Dyb sort', chalkboard: 'Chalkboard' },
             density: { label: 'Tæthed', compact: 'Kompakt', comfortable: 'Behagelig', detailed: 'Detaljeret' },
             permissions: 'Tilladelser',
@@ -8720,6 +9501,7 @@ License: BSD 3-Clause
             },
             install: 'Instali',
             themeToggle: 'Ŝanĝi etoson',
+            frostDescription: 'Neĝefekto',
             themeVariants: { menu: 'Etosaj stiloj', normal: 'Klasika', fullDark: 'Profunde nigra', chalkboard: 'Chalkboard' },
             density: { label: 'Denseco', compact: 'Kompakta', comfortable: 'Komforta', detailed: 'Detala' },
             permissions: 'Permesoj',
@@ -8792,6 +9574,7 @@ License: BSD 3-Clause
             },
             install: 'I-install',
             themeToggle: 'Palitan ang tema',
+            frostDescription: 'Epekto ng niyebe',
             themeVariants: { menu: 'Mga estilo ng tema', normal: 'Klasiko', fullDark: 'Napakaitim', chalkboard: 'Chalkboard' },
             density: { label: 'Densidad', compact: 'Siksik', comfortable: 'Komportable', detailed: 'Detalyado' },
             permissions: 'Mga Pahintulot',
@@ -8864,6 +9647,7 @@ License: BSD 3-Clause
             },
             install: 'Asenna',
             themeToggle: 'Vaihda teemaa',
+            frostDescription: 'Lumisade-efekti',
             themeVariants: { menu: 'Teematyylit', normal: 'Klassinen', fullDark: 'Syvänmusta', chalkboard: 'Chalkboard' },
             density: { label: 'Tiheys', compact: 'Tiivis', comfortable: 'Mukava', detailed: 'Yksityiskohtainen' },
             permissions: 'Käyttöoikeudet',
@@ -8936,6 +9720,7 @@ License: BSD 3-Clause
             },
             install: 'دامەزراندن',
             themeToggle: 'گۆڕینی ڕووکار',
+            frostDescription: 'کاریگەری بەفر',
             themeVariants: { menu: 'شێوازەکانی ڕووکار', normal: 'کلاسیک', fullDark: 'ڕەشی قووڵ', chalkboard: 'Chalkboard' },
             density: { label: 'چڕی', compact: 'پڕ', comfortable: 'ئاسوودە', detailed: 'ورد' },
             permissions: 'ڕێگەپێدانەکان',
@@ -9008,6 +9793,7 @@ License: BSD 3-Clause
             },
             install: 'დაყენება',
             themeToggle: 'თემის შეცვლა',
+            frostDescription: 'თოვლის ეფექტი',
             themeVariants: { menu: 'თემის სტილები', normal: 'კლასიკური', fullDark: 'ღრმა შავი', chalkboard: 'Chalkboard' },
             density: { label: 'სიმჭიდროვე', compact: 'კომპაქტური', comfortable: 'კომფორტული', detailed: 'დეტალური' },
             permissions: 'ნებართვები',
@@ -9080,6 +9866,7 @@ License: BSD 3-Clause
             },
             install: 'Εγκατάσταση',
             themeToggle: 'Εναλλαγή θέματος',
+            frostDescription: 'Εφέ χιονιού',
             themeVariants: { menu: 'Στυλ θέματος', normal: 'Κλασικό', fullDark: 'Βαθύ μαύρο', chalkboard: 'Chalkboard' },
             density: { label: 'Πυκνότητα', compact: 'Συμπαγής', comfortable: 'Άνετη', detailed: 'Λεπτομερής' },
             permissions: 'Δικαιώματα',
@@ -9152,6 +9939,7 @@ License: BSD 3-Clause
             },
             install: 'התקנה',
             themeToggle: 'החלפת ערכת נושא',
+            frostDescription: 'אפקט שלג',
             themeVariants: { menu: 'סגנונות ערכת נושא', normal: 'קלאסי', fullDark: 'שחור עמוק', chalkboard: 'Chalkboard' },
             density: { label: 'צפיפות', compact: 'קומפקטית', comfortable: 'נוחה', detailed: 'מפורטת' },
             permissions: 'הרשאות',
@@ -9224,6 +10012,7 @@ License: BSD 3-Clause
             },
             install: 'Telepítés',
             themeToggle: 'Téma váltása',
+            frostDescription: 'Hóesés',
             themeVariants: { menu: 'Témastílusok', normal: 'Klasszikus', fullDark: 'Mélyfekete', chalkboard: 'Chalkboard' },
             density: { label: 'Sűrűség', compact: 'Kompakt', comfortable: 'Kényelmes', detailed: 'Részletes' },
             permissions: 'Engedélyek',
@@ -9296,6 +10085,7 @@ License: BSD 3-Clause
             },
             install: 'स्थापित करा',
             themeToggle: 'थीम बदला',
+            frostDescription: 'हिमवृष्टीचा प्रभाव',
             themeVariants: { menu: 'थीम शैली', normal: 'क्लासिक', fullDark: 'गडद काळा', chalkboard: 'Chalkboard' },
             density: { label: 'घनता', compact: 'संक्षिप्त', comfortable: 'आरामदायी', detailed: 'तपशीलवार' },
             permissions: 'परवानग्या',
@@ -9333,6 +10123,78 @@ License: BSD 3-Clause
             deleteAccount: 'खाते हटवा'
         },
 
+        'ne': {
+            editor: {
+                heading: "शीर्षक",
+                bold: "बाक्लो",
+                italic: "छड्के",
+                link: "लिङ्क",
+                image: "तस्बिर",
+                code: "कोड",
+                quote: "उद्धरण",
+                list: "सूची",
+                details: "विवरण",
+                mark: "हाइलाइट",
+                textColor: "पाठको रङ",
+                backgroundColor: "पृष्ठभूमिको रङ",
+                headingLevel: "शीर्षकको तह",
+                changeColor: "रङ छान्नुहोस्",
+                text: "पाठ",
+                description: "विवरण",
+                item: "वस्तु",
+                title: "शीर्षक",
+                content: "सामग्री"
+            },
+            controlPanelList: "सूचीमा देखाउनुहोस्",
+            controlPanelGrid: "ग्रिडमा देखाउनुहोस्",
+            dependencyNotice: {
+                message: "बाह्य स्रोत लोड गर्न सकिएन। केही सुविधा उपलब्ध नहुन सक्छन्, तर तपाईंले साइट प्रयोग गरिरहन सक्नुहुन्छ।",
+                close: "पृष्ठ फेरि लोड नभएसम्म बन्द गर्नुहोस्",
+                dismiss: "यो सन्देश फेरि नदेखाउनुहोस्",
+                report: "यो समस्याबारे रिपोर्ट गर्नुहोस्",
+                copy: "त्रुटि प्रतिलिपि गर्नुहोस्",
+                copied: "त्रुटिको विवरण प्रतिलिपि गरियो।",
+                copyFailed: "प्रतिलिपि गर्न सकिएन। तलको विवरण छानेर प्रतिलिपि गर्नुहोस्।",
+            },
+            install: 'स्थापना गर्नुहोस्',
+            themeToggle: 'थिम बदल्नुहोस्',
+            frostDescription: 'हिउँ पर्ने प्रभाव',
+            themeVariants: { menu: 'थिमका शैलीहरू', normal: 'क्लासिक', fullDark: 'पूर्ण गाढा', chalkboard: 'चकबोर्ड' },
+            density: { label: 'घनत्व', compact: 'सघन', comfortable: 'सहज', detailed: 'विस्तृत' },
+            permissions: 'अनुमतिहरू',
+            permissionsLoading: 'अनुमतिहरू लोड हुँदै छन्…',
+            permissionsUnavailable: 'अनुमतिसम्बन्धी मेटाडाटा उपलब्ध छैन।',
+            permissionsUndeclared: 'कुनै @grant अनुमति घोषणा गरिएको छैन।',
+            currentScripts: 'समावेश गरिएका स्क्रिप्टहरू',
+            emptyScripts: 'यो सूचीमा अझै कुनै स्क्रिप्ट छैन।',
+            removeScript: 'यो स्क्रिप्ट हटाउनुहोस्',
+            save: 'सुरक्षित गर्नुहोस्',
+            favoriteSetName: 'मनपर्नेहरू',
+            addToFavorites: 'मनपर्ने सूचीमा थप्नुहोस्',
+            removeFromFavorites: 'मनपर्ने सूचीबाट हटाउनुहोस्',
+            addPersonalNote: 'व्यक्तिगत टिपोट थप्नुहोस्',
+            editPersonalNote: 'व्यक्तिगत टिपोट सम्पादन गर्नुहोस्',
+            personalNoteLabel: 'व्यक्तिगत टिपोट',
+            personalNotePlaceholder: 'यो स्क्रिप्टका लागि व्यक्तिगत टिपोट लेख्नुहोस्…',
+            personalNoteSaved: 'सुरक्षित गरियो',
+            deleteNote: 'मेटाउनुहोस्',
+            done: 'सकियो',
+            showDetails: 'थप देखाउनुहोस्',
+            hideDetails: 'विवरण लुकाउनुहोस्',
+            loadingDetails: 'विस्तृत जानकारी लोड हुँदै छ…',
+            detailsLoadFailed: 'विस्तृत जानकारी लोड गर्न सकिएन।',
+            noDetailedInfo: 'थप विवरण उपलब्ध छैन।',
+            submitScript: 'स्क्रिप्ट प्रकाशित गर्नुहोस्',
+            submitStyle: 'शैली प्रकाशित गर्नुहोस्',
+            submitSet: 'नयाँ स्क्रिप्ट समूह',
+            webhookInfo: 'वेबहुक सेट अप गर्नुहोस्',
+            importScripts: 'स्क्रिप्टहरू आयात गर्नुहोस्',
+            editProfile: 'प्रोफाइल सम्पादन गर्नुहोस्',
+            editSignIn: 'साइन इन गर्ने विधिहरू सम्पादन गर्नुहोस्',
+            viewNotifications: 'सूचनाहरू हेर्नुहोस्',
+            notificationSettings: 'सूचनाका सेटिङहरू सम्पादन गर्नुहोस्',
+            deleteAccount: 'खाता मेटाउनुहोस्'
+        },
         'sr': {
             editor: {
                 heading: "Наслов",
@@ -9368,6 +10230,7 @@ License: BSD 3-Clause
             },
             install: 'Instaliraj',
             themeToggle: 'Promeni temu',
+            frostDescription: 'Efekat snega',
             themeVariants: { menu: 'Stilovi teme', normal: 'Klasična', fullDark: 'Duboka crna', chalkboard: 'Chalkboard' },
             density: { label: 'Gustina', compact: 'Kompaktno', comfortable: 'Udobno', detailed: 'Detaljno' },
             permissions: 'Дозволе',
@@ -9440,6 +10303,7 @@ License: BSD 3-Clause
             },
             install: 'Nainštalovať',
             themeToggle: 'Prepnúť tému',
+            frostDescription: 'Efekt sneženia',
             themeVariants: { menu: 'Štýly témy', normal: 'Klasický', fullDark: 'Hlboká čierna', chalkboard: 'Chalkboard' },
             density: { label: 'Hustota', compact: 'Kompaktná', comfortable: 'Pohodlná', detailed: 'Podrobná' },
             permissions: 'Povolenia',
@@ -9512,6 +10376,7 @@ License: BSD 3-Clause
             },
             install: 'قاچىلاش',
             themeToggle: 'تېمىنى ئالماشتۇرۇش',
+            frostDescription: 'قار يېغىش ئۈنۈمى',
             themeVariants: { menu: 'تېما ئۇسلۇبلىرى', normal: 'كلاسسىك', fullDark: 'قېنىق قارا', chalkboard: 'Chalkboard' },
             density: { label: 'زىچلىق', compact: 'ئىخچام', comfortable: 'راھەت', detailed: 'تەپسىلىي' },
             permissions: 'ئىجازەتلەر',
@@ -9584,6 +10449,7 @@ License: BSD 3-Clause
             },
             install: 'Встановити',
             themeToggle: 'Перемкнути тему',
+            frostDescription: 'Ефект снігу',
             themeVariants: { menu: 'Стилі теми', normal: 'Класична', fullDark: 'Глибокий чорний', chalkboard: 'Chalkboard' },
             density: { label: 'Щільність', compact: 'Компактна', comfortable: 'Зручна', detailed: 'Докладна' },
             permissions: 'Дозволи',
@@ -9656,6 +10522,7 @@ License: BSD 3-Clause
             },
             install: 'ติดตั้ง',
             themeToggle: 'สลับธีม',
+            frostDescription: 'เอฟเฟกต์หิมะ',
             themeVariants: { menu: 'รูปแบบธีม', normal: 'คลาสสิก', fullDark: 'ดำสนิท', chalkboard: 'Chalkboard' },
             density: { label: 'ความหนาแน่น', compact: 'กะทัดรัด', comfortable: 'สบาย', detailed: 'ละเอียด' },
             permissions: 'สิทธิ์',
@@ -9691,12 +10558,11 @@ License: BSD 3-Clause
             viewNotifications: 'ดูการแจ้งเตือน',
             notificationSettings: 'แก้ไขการตั้งค่าการแจ้งเตือน',
             deleteAccount: 'ลบบัญชี'
+        },
+        'pt-BR': {
+            controlPanelGrid: 'Mostrar em grade'
         }
     };
-
-    USER_NAV_I18N['fr-CA'] = { ...USER_NAV_I18N.fr };
-    USER_NAV_I18N['pt-BR'] = { ...USER_NAV_I18N.pt };
-    USER_NAV_I18N['es-419'] = { ...USER_NAV_I18N.es };
 
     const WIDE_LAYOUT_I18N = {
         en: { wide: 'Use wide layout', normal: 'Return to normal width', widthOptions: 'Wide layout', scriptPages: 'Script pages', allPages: 'All pages', includeHeader: 'Include header' },
@@ -9738,6 +10604,7 @@ License: BSD 3-Clause
         he: { wide: 'השתמש בתצוגה רחבה', normal: 'חזרה לרוחב רגיל', widthOptions: 'תצוגה רחבה', scriptPages: 'דפי סקריפטים', allPages: 'כל הדפים', includeHeader: 'כלול כותרת עליונה' },
         hu: { wide: 'Széles nézet használata', normal: 'Vissza a normál szélességhez', widthOptions: 'Széles nézet', scriptPages: 'Szkriptoldalak', allPages: 'Minden oldal', includeHeader: 'Fejléc belefoglalása' },
         mr: { wide: 'रुंद दृश्य वापरा', normal: 'सामान्य रुंदीवर परत जा', widthOptions: 'रुंद दृश्य', scriptPages: 'स्क्रिप्ट पाने', allPages: 'सर्व पृष्ठे', includeHeader: 'हेडर समाविष्ट करा' },
+        ne: { wide: 'फराकिलो दृश्य प्रयोग गर्नुहोस्', normal: 'सामान्य चौडाइमा फर्कनुहोस्', widthOptions: 'फराकिलो दृश्य', scriptPages: 'स्क्रिप्टका पृष्ठहरू', allPages: 'सबै पृष्ठहरू', includeHeader: 'हेडर समावेश गर्नुहोस्' },
         sr: { wide: 'Koristi široki prikaz', normal: 'Vrati normalnu širinu', widthOptions: 'Široki prikaz', scriptPages: 'Stranice skripti', allPages: 'Sve stranice', includeHeader: 'Uključi zaglavlje' },
         sk: { wide: 'Použiť široké zobrazenie', normal: 'Vrátiť normálnu šírku', widthOptions: 'Široké zobrazenie', scriptPages: 'Stránky skriptov', allPages: 'Všetky stránky', includeHeader: 'Zahrnúť hlavičku' },
         ug: { wide: 'كەڭ كۆرۈنۈشنى ئىشلىتىش', normal: 'نورمال كەڭلىككە قايتىش', widthOptions: 'كەڭ كۆرۈنۈش', scriptPages: 'قوليازما بەتلىرى', allPages: 'بارلىق بەتلەر', includeHeader: 'بەت بېشىنى ئۆز ئىچىگە ئال' },
@@ -9746,10 +10613,9 @@ License: BSD 3-Clause
     };
 
     const getUserNavI18n = (locale) => {
+        const primary = String(locale || '').split('-')[0];
         const exactLocale = USER_NAV_I18N[locale] || {};
-        const primaryLocale = USER_NAV_I18N[String(locale || '').split('-')[0]] || {};
-        const exactWideLayout = WIDE_LAYOUT_I18N[locale] || {};
-        const primaryWideLayout = WIDE_LAYOUT_I18N[String(locale || '').split('-')[0]] || {};
+        const primaryLocale = USER_NAV_I18N[primary] || {};
         return {
             ...USER_NAV_I18N.en,
             ...primaryLocale,
@@ -9758,8 +10624,8 @@ License: BSD 3-Clause
                 ...USER_NAV_I18N.en.density,
                 ...primaryLocale.density,
                 ...exactLocale.density,
-                ...primaryWideLayout,
-                ...exactWideLayout
+                ...WIDE_LAYOUT_I18N[primary],
+                ...WIDE_LAYOUT_I18N[locale]
             }
         };
     };
@@ -9837,7 +10703,7 @@ License: BSD 3-Clause
         return true;
     };
 
-    // Profile Control Panel
+    // Profile control panel
     const CONTROL_PANEL_STYLE_ID = 'gfplus-control-panel-style';
     const CONTROL_PANEL_LAYOUT_KEY = 'gfplus-control-panel-layout';
     const CONTROL_PANEL_CSS = `
@@ -9845,13 +10711,22 @@ License: BSD 3-Clause
         #control-panel > header > h3 { margin-block: 0; }
         #control-panel .gf-control-layout-toggle {
             display: inline-flex; align-items: center; justify-content: center;
-            flex: 0 0 32px; width: 32px; min-width: 32px; height: 32px;
-            box-sizing: border-box; margin: 0; padding: 6px;
-            border: 1px solid var(--content-border-color); border-radius: 6px;
-            background: var(--content-background-color); color: var(--link-color);
-            box-shadow: none; cursor: pointer;
+            --toggle-size: 34px;
+            flex: 0 0 var(--toggle-size);
+            width: var(--toggle-size); height: var(--toggle-size);
+            min-width: 0; min-height: 0;
+            box-sizing: border-box; margin: 0; padding: 0;
+            border: 1px solid var(--content-border-color); border-radius: 10px;
+            background: color-mix(in srgb, var(--link-color) 5%, var(--content-background-color));
+            color: var(--link-color);
+            box-shadow: none; cursor: pointer; transform: none;
+            transition: background-color .15s ease, border-color .15s ease;
+        }
+        @media (pointer: coarse) {
+            #control-panel .gf-control-layout-toggle { --toggle-size: 42px; }
         }
         #control-panel .gf-control-layout-toggle:hover {
+            border-color: color-mix(in srgb, var(--link-color) 35%, var(--content-border-color));
             background: color-mix(in srgb, var(--link-color) 10%, var(--content-background-color));
         }
         #control-panel .gf-control-layout-toggle:focus-visible {
@@ -9873,7 +10748,20 @@ License: BSD 3-Clause
             margin: 0;
             list-style: none;
         }
-        #user-control-panel[data-gfplus-control-panel] > li > a {
+        #user-control-panel[data-gfplus-control-panel] > li > form.inline-form {
+            display: flex;
+            width: 100%;
+            margin: 0;
+        }
+        #user-control-panel[data-gfplus-control-panel] .sign-out-button {
+            margin: 0;
+            justify-content: flex-start;
+            text-align: start;
+            transform: none;
+            box-shadow: none;
+            cursor: pointer;
+        }
+        #user-control-panel[data-gfplus-control-panel] > li [data-gfplus-control-action] {
             display: flex;
             align-items: center;
             gap: 10px;
@@ -9892,11 +10780,14 @@ License: BSD 3-Clause
             text-decoration: none;
             transition: background-color .16s ease, border-color .16s ease;
         }
-        #user-control-panel[data-gfplus-control-panel] > li > a:hover {
+        #user-control-panel[data-gfplus-control-panel] > li button.sign-out-button {
+            transition: none;
+        }
+        #user-control-panel[data-gfplus-control-panel] > li [data-gfplus-control-action]:hover {
             background: color-mix(in srgb, var(--link-color) 8%, var(--content-background-color));
             border-color: var(--link-color);
         }
-        #user-control-panel[data-gfplus-control-panel] > li > a:focus-visible {
+        #user-control-panel[data-gfplus-control-panel] > li [data-gfplus-control-action]:focus-visible {
             outline: 2px solid var(--link-color);
             outline-offset: 3px;
         }
@@ -9916,7 +10807,7 @@ License: BSD 3-Clause
             grid-template-columns: minmax(0, 1fr);
             gap: 4px;
         }
-        #user-control-panel[data-gfplus-control-layout="list"] > li > a {
+        #user-control-panel[data-gfplus-control-layout="list"] > li [data-gfplus-control-action] {
             width: fit-content;
             max-width: 100%;
             min-height: 30px;
@@ -9928,7 +10819,7 @@ License: BSD 3-Clause
             color: var(--link-color);
             font-weight: 500;
         }
-        #user-control-panel[data-gfplus-control-layout="list"] > li > a:hover {
+        #user-control-panel[data-gfplus-control-layout="list"] > li [data-gfplus-control-action]:hover {
             background: none;
             text-decoration: underline;
         }
@@ -9942,7 +10833,7 @@ License: BSD 3-Clause
                 grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
                 gap: 6px;
             }
-            #user-control-panel[data-gfplus-control-panel] > li > a {
+            #user-control-panel[data-gfplus-control-panel] > li [data-gfplus-control-action] {
                 min-height: 44px;
                 padding: 8px;
                 gap: 8px;
@@ -9956,7 +10847,7 @@ License: BSD 3-Clause
                 grid-template-columns: minmax(0, 1fr);
                 gap: 3px;
             }
-            #user-control-panel[data-gfplus-control-layout="list"] > li > a {
+            #user-control-panel[data-gfplus-control-layout="list"] > li [data-gfplus-control-action] {
                 min-height: 30px;
                 padding: 3px 0;
                 border-radius: 0;
@@ -9980,7 +10871,7 @@ License: BSD 3-Clause
     };
 
     const getControlPanelIcon = (link) => {
-        const url = new URL(link.href, window.location.href);
+        const url = new URL(link.form?.action || link.href, window.location.href);
         const path = url.pathname.replace(/\/$/, '');
         if (path.endsWith('/script_versions/new')) return url.searchParams.get('language') === 'css' ? 'style' : 'script';
         if (path.endsWith('/sets/new')) return 'set';
@@ -10004,9 +10895,10 @@ License: BSD 3-Clause
             style.textContent = CONTROL_PANEL_CSS;
             appendStyle(style);
         }
-        panel.querySelectorAll(':scope > li > a[href]').forEach((link) => {
+        panel.querySelectorAll(':scope > li > a[href], :scope > li > form.inline-form > button.sign-out-button').forEach((link) => {
             if (link.querySelector('[data-gfplus-control-icon]')) return;
             const name = getControlPanelIcon(link);
+            link.setAttribute('data-gfplus-control-action', name);
             const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
             icon.setAttribute('viewBox', '0 0 24 24');
             icon.setAttribute('fill', 'none');
@@ -10018,7 +10910,6 @@ License: BSD 3-Clause
             icon.setAttribute('focusable', 'false');
             icon.setAttribute('data-gfplus-control-icon', name);
             icon.innerHTML = CONTROL_PANEL_ICON_PATHS[name];
-            // Decorate the existing link: keep its locale, event handlers and data-method.
             link.prepend(icon);
             if (name === 'trash' || name === 'signOut') link.setAttribute('data-gfplus-control-danger', 'true');
         });
@@ -10033,7 +10924,7 @@ License: BSD 3-Clause
             ['signOut', 'trash']
         ];
         const order = groups.flat();
-        const iconFor = (item) => item.querySelector('[data-gfplus-control-icon]')?.getAttribute('data-gfplus-control-icon');
+        const iconFor = (item) => item.querySelector('[data-gfplus-control-action]')?.dataset.gfplusControlAction;
         const rank = (item) => {
             const index = order.indexOf(iconFor(item));
             return index < 0 ? order.length : index;
@@ -10051,28 +10942,27 @@ License: BSD 3-Clause
         button.type = 'button';
         button.className = 'gf-control-layout-toggle';
         button.setAttribute('aria-controls', panel.id);
-        button.setAttribute('aria-label', i18n.controlPanelList);
         let layout = 'list';
         try {
             if (localStorage.getItem(CONTROL_PANEL_LAYOUT_KEY) === 'grid') layout = 'grid';
-        } catch (error) { /* The view switch also works without storage. */ }
+        } catch { /* The view switch also works without storage. */ }
         const applyLayout = () => {
             const list = layout === 'list';
             panel.setAttribute('data-gfplus-control-layout', layout);
-            // Move existing nodes so reading/tab order follows visual order, preserving handlers.
+            // Keep keyboard navigation in visual order.
             panel.append(...(list ? listItems : originalItems));
-            button.setAttribute('aria-pressed', String(list));
             button.title = list ? i18n.controlPanelGrid : i18n.controlPanelList;
+            button.setAttribute('aria-label', button.title);
             button.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">${list
-                ? '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'
-                : '<path d="M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1"/>'}</svg>`;
+                ? '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>'
+                : '<path d="M9 5h11M9 12h11M9 19h11M4 5h.5M4 12h.5M4 19h.5"/>'}</svg>`;
         };
         button.addEventListener('click', () => {
             layout = layout === 'grid' ? 'list' : 'grid';
             applyLayout();
             try {
                 localStorage.setItem(CONTROL_PANEL_LAYOUT_KEY, layout);
-            } catch (error) { /* Keep the selected layout for the current page. */ }
+            } catch { /* Keep the selected layout for the current page. */ }
         });
         header.appendChild(button);
         applyLayout();
@@ -10153,16 +11043,16 @@ License: BSD 3-Clause
         return { icon, panel };
     };
 
-    const createSignOutControl = (source, mobile = false) => {
-        const link = document.createElement('a');
-        link.className = `gf-user-icon${mobile ? ' gf-mobile-sign-out-icon' : ''}`;
-        link.href = source.href;
-        link.rel = source.rel || 'nofollow';
-        if (source.method) {
-            link.setAttribute('data-method', source.method);
-        }
-        link.innerHTML = USER_NAV_ICONS.signOut;
-        return link;
+    const prepareSignOutControl = (container, mobile = false) => {
+        const control = container?.querySelector('form.inline-form > button.sign-out-button, a[href]');
+        if (!control) return null;
+
+        const label = control.textContent.trim();
+        if (label) control.setAttribute('aria-label', label);
+        control.classList.add('gf-user-icon');
+        if (mobile) control.classList.add('gf-mobile-sign-out-icon');
+        control.innerHTML = USER_NAV_ICONS.signOut;
+        return control.form || control;
     };
 
     const bindUserPanelControls = (controls) => {
@@ -10226,22 +11116,19 @@ License: BSD 3-Clause
         const { locale, userId } = userIdentity;
         const i18n = getUserNavI18n(locale);
 
-        const signOutLink = navUserInfo.querySelector('.sign-out-link');
-        if (signOutLink) {
-            signOutLink.remove();
-        }
+        const signOutContainer = navUserInfo.querySelector('.sign-out-link');
+        const signOutControl = prepareSignOutControl(signOutContainer);
 
         const iconsContainer = document.createElement('span');
         iconsContainer.className = 'gf-user-nav-icons';
 
         const editControl = createUserPanelControl('edit', locale, userId, i18n);
         const settingsControl = createUserPanelControl('settings', locale, userId, i18n);
-        const signOutControl = createSignOutControl({
-            href: `/${locale}/users/sign_out`,
-            rel: 'nofollow',
-            method: 'delete'
-        });
-        iconsContainer.append(editControl.icon, settingsControl.icon, signOutControl);
+        iconsContainer.append(editControl.icon, settingsControl.icon);
+        if (signOutControl) {
+            iconsContainer.append(signOutControl);
+            signOutContainer.remove();
+        }
 
         const profileLinkSpan = navUserInfo.querySelector('.user-profile-link');
         if (profileLinkSpan.nextSibling) {
@@ -10311,10 +11198,8 @@ License: BSD 3-Clause
 
         const { locale, userId } = userIdentity;
         const i18n = getUserNavI18n(locale);
-        const signOutAnchor = signOutContainer.querySelector('a');
-        if (!signOutAnchor) {
-            return false;
-        }
+        const signOutControl = prepareSignOutControl(signOutContainer, true);
+        if (!signOutControl) return false;
 
         const userRow = document.createElement('div');
         userRow.id = 'gf-mobile-user-row';
@@ -10324,11 +11209,6 @@ License: BSD 3-Clause
 
         const editControl = createUserPanelControl('edit', locale, userId, i18n, true);
         const settingsControl = createUserPanelControl('settings', locale, userId, i18n, true);
-        const signOutControl = createSignOutControl({
-            href: signOutAnchor.href,
-            rel: signOutAnchor.getAttribute('rel'),
-            method: signOutAnchor.getAttribute('data-method')
-        }, true);
         actions.append(editControl.icon, settingsControl.icon, signOutControl);
 
         const userMeta = document.createElement('div');
@@ -10360,7 +11240,7 @@ License: BSD 3-Clause
         return true;
     };
 
-    // Lightbox And Image Zoom
+    // Lightbox and image zoom
     const STANDALONE_LIGHTBOX_IMAGE_ATTR = 'data-gfplus-standalone-lightbox';
     let lightboxScrollLockObserver = null;
     let lightboxScrollPreventInitialized = false;
@@ -10629,6 +11509,7 @@ License: BSD 3-Clause
         he: ['הורדת תמונה', 'העתקת קישור לתמונה', 'העתקת תמונה', 'הפעולה הושלמה', 'לא ניתן להשלים את הפעולה', "לחצו לחיצה ארוכה על התמונה ובחרו העתקה."],
         hu: ['Kép letöltése', 'Kép hivatkozásának másolása', 'Kép másolása', 'Kész', 'A művelet nem sikerült', "Tartsd lenyomva a képet, majd válaszd a Másolás lehetőséget."],
         mr: ['प्रतिमा डाउनलोड करा', 'प्रतिमेची लिंक कॉपी करा', 'प्रतिमा कॉपी करा', 'कृती पूर्ण झाली', 'कृती पूर्ण करता आली नाही', "प्रतिमेवर दाबून ठेवा, मग कॉपी निवडा."],
+        ne: ['तस्बिर डाउनलोड गर्नुहोस्', 'तस्बिरको लिङ्क प्रतिलिपि गर्नुहोस्', 'तस्बिर प्रतिलिपि गर्नुहोस्', 'कार्य पूरा भयो', 'कार्य पूरा गर्न सकिएन', 'तस्बिर थिचिराख्नुहोस् र प्रतिलिपि गर्ने विकल्प छान्नुहोस्।'],
         sr: ['Preuzmi sliku', 'Kopiraj vezu do slike', 'Kopiraj sliku', 'Gotovo', 'Radnju nije bilo moguće dovršiti', "Dodirni i zadrži sliku, pa izaberi Kopiraj."],
         sk: ['Stiahnuť obrázok', 'Skopírovať odkaz na obrázok', 'Skopírovať obrázok', 'Hotovo', 'Akciu sa nepodarilo dokončiť', "Podržte prst na obrázku a vyberte Kopírovať."],
         ug: ['رەسىمنى چۈشۈرۈش', 'رەسىم ئۇلانمىسىنى كۆچۈرۈش', 'رەسىمنى كۆچۈرۈش', 'تاماملاندى', 'مەشغۇلات تاماملانمىدى', "رەسىمنى بېسىپ تۇرۇڭ، ئاندىن «كۆچۈرۈش»نى تاللاڭ."],
@@ -10740,7 +11621,7 @@ License: BSD 3-Clause
 
         const locale = getCurrentLocale();
         const [download, copyLink, copyImage, done, failed, holdToCopy] =
-            LIGHTBOX_ACTION_LABELS[locale] || LIGHTBOX_ACTION_LABELS[locale.split('-')[0]] || LIGHTBOX_ACTION_LABELS.en;
+            getTranslation(LIGHTBOX_ACTION_LABELS, locale);
         const toolbar = document.createElement('div');
         toolbar.className = 'gfplus-lightbox-actions';
         const feedback = document.createElement('span');
@@ -10977,7 +11858,7 @@ License: BSD 3-Clause
         });
     };
 
-    // Editor Toolbar
+    // Editor toolbar
     const EDITOR_TOOLBAR_ATTR = 'data-gfplus-editor-toolbar';
     const getEditorToolbarButtons = (i18n) => [
         {
@@ -11067,9 +11948,8 @@ License: BSD 3-Clause
 
     const getPreviewableMarkupMode = (previewable) => {
         const markupName = previewable.getAttribute('data-markup-option-name') || '';
-        const escapedMarkupName = window.CSS?.escape ? window.CSS.escape(markupName) : markupName.replace(/"/g, '\\"');
         const checkedControl = markupName
-            ? document.querySelector(`input[name="${escapedMarkupName}"]:checked, select[name="${escapedMarkupName}"]`)
+            ? Array.from(document.getElementsByName(markupName)).find(control => control.matches('input:checked, select'))
             : null;
         const mode = String(checkedControl?.value || '').toLowerCase();
         return mode.includes('html') ? 'html' : 'markdown';
@@ -11237,7 +12117,7 @@ License: BSD 3-Clause
         editorToolbarObserver.observe(document.body, { childList: true, subtree: true });
     };
 
-    // Script List Density
+    // Script list density
     const SCRIPT_DATE_FORMAT_KEYS = {
         created: 'gfplus-created-date-format',
         updated: 'gfplus-updated-date-format'
@@ -11990,6 +12870,7 @@ License: BSD 3-Clause
         "he": { loading: "טוען…", unavailable: "התצוגה המקדימה אינה זמינה", statsUnavailable: "הסטטיסטיקה אינה זמינה", joined: "הצטרפות", message: "שליחת הודעה", report: "דיווח על משתמש", scripts: "סקריפטים", total: "התקנות", daily: "ליום" },
         "hu": { loading: "Betöltés…", unavailable: "Az előnézet nem érhető el", statsUnavailable: "A statisztika nem érhető el", joined: "Csatlakozott", message: "Üzenet küldése", report: "Felhasználó jelentése", scripts: "Szkriptek", total: "Telepítések", daily: "Naponta" },
         "mr": { loading: "लोड होत आहे…", unavailable: "पूर्वावलोकन उपलब्ध नाही", statsUnavailable: "आकडेवारी उपलब्ध नाही", joined: "सामील झाले", message: "संदेश पाठवा", report: "वापरकर्त्याची तक्रार करा", scripts: "स्क्रिप्ट", total: "इंस्टॉल", daily: "दररोज" },
+        "ne": { loading: "लोड हुँदै छ…", unavailable: "पूर्वावलोकन उपलब्ध छैन", statsUnavailable: "तथ्याङ्क उपलब्ध छैन", joined: "सदस्य बनेको मिति", message: "सन्देश पठाउनुहोस्", report: "यो प्रयोगकर्ताबारे रिपोर्ट गर्नुहोस्", scripts: "स्क्रिप्टहरू", total: "स्थापना सङ्ख्या", daily: "दैनिक" },
         "sr": { loading: "Učitavanje…", unavailable: "Pregled nije dostupan", statsUnavailable: "Statistika nije dostupna", joined: "Član od", message: "Pošalji poruku", report: "Prijavi korisnika", scripts: "Skripte", total: "Instalacije", daily: "Dnevno" },
         "sk": { loading: "Načítava sa…", unavailable: "Náhľad nie je dostupný", statsUnavailable: "Štatistiky nie sú dostupné", joined: "Členom od", message: "Poslať správu", report: "Nahlásiť používateľa", scripts: "Skripty", total: "Inštalácie", daily: "Denne" },
         "ug": { loading: "يۈكلىنىۋاتىدۇ…", unavailable: "ئالدىن كۆرۈشنى ئىشلەتكىلى بولمايدۇ", statsUnavailable: "ستاتىستىكا يوق", joined: "قوشۇلغان ۋاقتى", message: "ئۇچۇر ئەۋەتىش", report: "ئىشلەتكۈچىنى پاش قىلىش", scripts: "قوليازمىلار", total: "قاچىلاش", daily: "ھەر كۈنى" },
@@ -12045,7 +12926,7 @@ License: BSD 3-Clause
         let placement = null;
         let suppressPreviewFocus = null;
         const locale = getCurrentLocale();
-        const labels = USER_PREVIEW_I18N[locale] || USER_PREVIEW_I18N[locale.split('-')[0]] || USER_PREVIEW_I18N.en;
+        const labels = getTranslation(USER_PREVIEW_I18N, locale);
         const getUser = (link) => {
             if (!link?.matches?.('a[href]') || link.closest('#nav-user-info .user-profile-link, #mobile-nav .user-profile-link, #gf-mobile-user-meta .user-profile-link')) return null;
             if (!link.matches('.user-link, [rel~="author"]') && !link.closest('dd.script-list-author, dd.script-show-author')) return null;
@@ -12271,6 +13152,7 @@ License: BSD 3-Clause
         }
 
         uiInitialized = true;
+        initFrostCalendar();
         initAdaptiveAccountFields();
         if (!HAS_BASE_THEME) {
             // Native navigation, code and forms remain usable. The theme control has
@@ -12292,7 +13174,7 @@ License: BSD 3-Clause
             syncActiveScriptSetFilter();
             initSidebarGroupToggles();
             initSmartSidebar();
-            initMobileSidebarStickiness();
+            bindMobileSidebarSwipe();
             initModeratorActionsLayout();
             initCompactUserScriptSets();
             initScriptSetEditor();
