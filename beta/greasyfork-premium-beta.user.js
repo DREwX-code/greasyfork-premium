@@ -42,6 +42,7 @@
 // @name:he      GreasyFork Premium Beta
 // @name:hu      GreasyFork Premium Beta
 // @name:mr      GreasyFork प्रीमियम Beta
+// @name:ne      GreasyFork प्रिमियम बिटा
 // @name:pt-BR   GreasyFork Premium Beta
 // @name:sr      GreasyFork Premium Beta
 // @name:sk      GreasyFork Premium Beta
@@ -90,6 +91,7 @@
 // @description:he     שיפור מתקדם ל-GreasyFork ול-SleazyFork: ממשק מודרני, מועדפים בלחיצה אחת, התקנה ישירה, תצוגות מקדימות מפורטות של סקריפטים, סרגל עריכה משופר, ערכת נושא בהירה/כהה, ניווט ממוטב ועוד.
 // @description:hu     Fejlett GreasyFork- és SleazyFork-bővítés: modern felület, egykattintásos kedvencek, közvetlen telepítés, részletes szkript-előnézetek, továbbfejlesztett szerkesztőeszköztár, világos/sötét téma, optimalizált navigáció és még sok más.
 // @description:mr     GreasyFork आणि SleazyFork साठी प्रगत सुधारणा: आधुनिक इंटरफेस, एका क्लिकमध्ये आवडी, थेट स्थापना, तपशीलवार स्क्रिप्ट पूर्वावलोकने, सुधारित संपादक साधनपट्टी, उजळ/गडद थीम, अनुकूलित नेव्हिगेशन आणि बरेच काही.
+// @description:ne     GreasyFork र SleazyFork का लागि आधुनिक इन्टरफेस, एक क्लिकमा मनपर्ने सूचीमा थप्ने सुविधा, सिधै स्थापना गर्ने बटन, स्क्रिप्टको विस्तृत पूर्वावलोकन, उन्नत सम्पादन उपकरणपट्टी, उज्यालो र गाढा थिम, सजिलो नेभिगेसन र अन्य सुविधाहरू।
 // @description:pt-BR  Aprimoramento avançado para GreasyFork e SleazyFork: interface moderna, favoritos com um clique, instalação direta, visualizações detalhadas de scripts, barra de edição aprimorada, tema claro/escuro, navegação otimizada e muito mais.
 // @description:sr     Napredno poboljšanje za GreasyFork i SleazyFork: moderan interfejs, omiljeni jednim klikom, direktna instalacija, detaljni pregledi skripti, poboljšana traka uređivača, svetla/tamna tema, optimizovana navigacija i još mnogo toga.
 // @description:sk     Pokročilé vylepšenie GreasyFork a SleazyFork: moderné rozhranie, obľúbené jedným kliknutím, priama inštalácia, podrobné náhľady skriptov, vylepšený panel editora, svetlá/tmavá téma, optimalizovaná navigácia a mnoho ďalšieho.
@@ -99,7 +101,7 @@
 
 // @icon         https://raw.githubusercontent.com/DREwX-code/greasyfork-premium/refs/heads/main/assets/icon/logo-greasyfork-premium.png
 // @namespace    https://github.com/DREwX-code/greasyfork-premium
-// @version      1.4.2-beta.4
+// @version      1.4.3-beta.1
 // @author       Dℝ∃wX
 // @copyright    2026 DℝᴇwX
 // @license      Apache-2.0
@@ -108,9 +110,9 @@
 // @match        https://sleazyfork.org/*
 // @run-at       document-start
 // @require      https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js
-// @require      https://update.greasyfork.org/scripts/593322/1997523/GreasyFork%20Premium%20-%20Chalkboard%20Theme.js
-// @require      https://update.greasyfork.org/scripts/593320/1997522/GreasyFork%20Premium%20-%20Classic%20Theme.js
-// @require      https://update.greasyfork.org/scripts/593323/1996644/GreasyFork%20Premium%20-%20Full%20Dark%20Theme.js
+// @require      https://update.greasyfork.org/scripts/593322/2014220/GreasyFork%20Premium%20-%20Chalkboard%20Theme.js
+// @require      https://update.greasyfork.org/scripts/593320/2014179/GreasyFork%20Premium%20-%20Classic%20Theme.js
+// @require      https://update.greasyfork.org/scripts/593323/2014222/GreasyFork%20Premium%20-%20Full%20Dark%20Theme.js
 // @grant        unsafeWindow
 // @grant        GM_xmlhttpRequest
 // @connect      update.greasyfork.org
@@ -156,8 +158,14 @@ License: BSD 3-Clause
         return;
     }
 
+    const getCurrentLocale = () => (window.location.pathname.match(/^\/([a-z]{2,3}(?:-(?:[A-Z]{2}|[0-9]{3}))?)(?:\/|$)/) || [null, 'en'])[1];
+    const getTranslation = (catalog, locale) => catalog[locale] || catalog[locale.split('-')[0]] || catalog.en;
+
     const STORAGE_KEY = 'gfplus-theme';
     const THEME_VARIANT_STORAGE_KEY = 'gfplus-theme-variant';
+    // Development only: bypass the calendar, never the user's opt-out.
+    const FROST_DEV_MODE = false;
+    const SNOW_STORAGE_KEY = 'gfplus-snow';
     const DENSITY_STORAGE_KEY = 'gfplus-interface-density';
     const DENSITY_CONTROLS_COLLAPSED_STORAGE_KEY = 'gfplus-density-controls-collapsed';
     const SCRIPT_PAGE_WIDE_STORAGE_KEY = 'gfplus-script-page-wide';
@@ -200,7 +208,7 @@ License: BSD 3-Clause
         let info;
         try {
             info = typeof GM_info !== 'undefined' ? GM_info : (typeof GM !== 'undefined' ? GM.info : undefined);
-        } catch (error) {
+        } catch {
             // Manager metadata is optional; never let diagnostics break the page.
         }
         const browser = [info?.platform?.browserName, info?.platform?.browserVersion].filter(Boolean).join(' ');
@@ -223,7 +231,7 @@ License: BSD 3-Clause
                 dependencyNoticeDismissed = true;
                 return;
             }
-        } catch (error) {
+        } catch {
             // Unavailable storage must not prevent the warning or the script from working.
         }
 
@@ -353,7 +361,7 @@ License: BSD 3-Clause
                 copyButton.classList.add('is-copied');
                 copyButton.setAttribute('aria-label', i18n.copied);
                 copyFeedbackTimer = window.setTimeout(resetCopyFeedback, 1800);
-            } catch (error) {
+            } catch {
                 status.textContent = i18n.copyFailed;
                 manualCopy.value = report;
                 manualCopy.setAttribute('aria-label', i18n.copy);
@@ -421,7 +429,7 @@ License: BSD 3-Clause
             if (storedScopes && typeof storedScopes === 'object') {
                 return Object.fromEntries(SCRIPT_PAGE_WIDE_SCOPES.map((scope) => [scope, Boolean(storedScopes[scope])]));
             }
-        } catch (error) {
+        } catch {
             // A malformed value should never prevent the interface from loading.
         }
         return { scripts: true, allPages: false, header: false };
@@ -672,7 +680,7 @@ License: BSD 3-Clause
             sessionStorage.removeItem(INTERNAL_NAV_FLAG_KEY);
             root.setAttribute(INTERNAL_LOADING_ATTR, 'true');
         }
-    } catch (error) {
+    } catch {
         // Navigation remains available when session storage is blocked.
     }
 
@@ -766,7 +774,7 @@ License: BSD 3-Clause
                 && destination.hash !== window.location.hash;
 
             return !onlyHashChange;
-        } catch (error) {
+        } catch {
             return false;
         }
     };
@@ -1627,9 +1635,444 @@ License: BSD 3-Clause
         schedulePhoneLoadClear();
     }
 
+    let frostActive = false;
+    let snowEnabled = false;
+    let snowLayer = null;
+
+    const createSnowLayer = () => {
+        const canvas = document.createElement('canvas');
+        canvas.id = 'gfplus-snow';
+        canvas.setAttribute('aria-hidden', 'true');
+        canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9;opacity:0;transition:opacity .45s ease';
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return null;
+
+        const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+        const modestDevice = navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4;
+        const flakes = [];
+        let pointer = null;
+        const clearPointer = () => { pointer = null; };
+        const turn = Math.PI * 2;
+        let width = 0, height = 0, time = 0;
+        let frame = 0, last = 0, slowFrames = 0, removal = 0;
+        let density = modestDevice ? .65 : 1;
+        let color, contrast;
+
+        const resize = () => {
+            width = Math.max(1, window.innerWidth);
+            height = Math.max(1, window.innerHeight);
+            const area = Math.max(1, width * height);
+            const budget = modestDevice ? 3000000 : 5000000;
+            const scale = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(budget / area));
+            const pixelsX = Math.round(width * scale);
+            const pixelsY = Math.round(height * scale);
+            if (canvas.width !== pixelsX) canvas.width = pixelsX;
+            if (canvas.height !== pixelsY) canvas.height = pixelsY;
+            ctx.setTransform(pixelsX / width, 0, 0, pixelsY / height, 0, 0);
+            const count = Math.round(Math.min(155, Math.max(22, area / 12500)) * density * (motion.matches ? .55 : 1));
+            if (flakes.length > count) flakes.length = count;
+            while (flakes.length < count) {
+                const depth = Math.random();
+                flakes.push({
+                    x: Math.random(), y: Math.random(), phase: Math.random() * turn,
+                    vx: 0, vy: 0, radius: .75 + depth * 1.15, speed: 10 + depth * 22 + Math.random() * 5,
+                    opacity: .18 + depth * .27, crystal: flakes.length % 23 === 7
+                });
+            }
+        };
+
+        // Anchor settled snow to the document so scrolling never waits for a canvas frame.
+        const drifts = document.createElement('div');
+        drifts.id = 'gfplus-snow-drifts';
+        drifts.setAttribute('aria-hidden', 'true');
+        drifts.style.cssText = 'position:absolute;top:0;left:0;width:0;height:0;overflow:visible;pointer-events:none;z-index:9;opacity:0;transition:opacity .45s ease';
+        const header = document.getElementById('main-header');
+        const headerContent = header?.querySelector('.width-constraint') || header;
+        let bank;
+        const powder = [];
+        const cleared = [];
+        let layoutDirty = true;
+        let chalk, dark;
+
+        const textureBank = (bank, growth) => {
+            const { strip, width: w, base, pixels } = bank;
+            const scale = strip.width / w;
+            const data = pixels.data;
+            const ridge = x => {
+                const edge = Math.min(1, x / 22, (w - x) / 22);
+                const waves = 5.3 + 1.45 * Math.sin(x / 56) + 1.1 * Math.cos(x / 24 + .7)
+                    + .42 * Math.sin(x / 9) + .13 * Math.cos(x / 3.6);
+                return waves * Math.sqrt(edge * (2 - edge));
+            };
+            data.fill(0);
+            for (let col = 0; col < strip.width; col++) {
+                const x = (col + .5) / scale;
+                const height = ridge(x);
+                const slope = ridge(Math.min(w, x + 1)) - height;
+                let local = growth;
+                for (const mark of cleared) {
+                    const d = Math.abs(x - mark.position * w);
+                    if (d >= 60) continue;
+                    const t = Math.max(0, (d - 26) / 34);
+                    local = Math.min(local, mark.fill + (1 - mark.fill) * t * t * (3 - 2 * t));
+                }
+                let state = Math.imul(col + 17, 2654435761);
+                const top = base - height * local * scale;
+                const bottom = base;
+                const thickness = bottom - top;
+                for (let row = Math.ceil(bottom) - 1; row >= Math.floor(top); row--) {
+                    const coverage = Math.min(row + 1, bottom) - Math.max(row, top);
+                    const depth = Math.max(0, (row + .5 - top) / thickness);
+                    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+                    const grain = state / 4294967296;
+                    const shade = Math.max(0, 42 * depth ** 2 + 8 * depth - 12 * slope +
+                        (grain - .5) * 7 - 5);
+                    const i = (row * strip.width + col) * 4;
+                    data[i] = 255 - shade;
+                    data[i + 1] = 255 - shade * (chalk ? .95 : .72);
+                    data[i + 2] = 255 - shade * (chalk ? .85 : .40);
+                    data[i + 3] = 255 * coverage;
+                }
+            }
+            bank.context.putImageData(pixels, 0, 0);
+        };
+
+        const measureBank = () => {
+            layoutDirty = false;
+            bank = null;
+            if (!headerContent) return;
+            const origin = drifts.getBoundingClientRect();
+            const rect = headerContent.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            const snap = value => Math.round(value * dpr) / dpr;
+            const border = parseFloat(getComputedStyle(header).borderBottomWidth) || 0;
+            const top = snap(header.getBoundingClientRect().bottom - origin.top - border);
+            const inset = Math.min(18, rect.width * .055);
+            const left = rect.left - origin.left + inset;
+            const span = rect.width - 2 * inset;
+            const x = snap(left);
+            const w = Math.max(1 / dpr, snap(span));
+            const strip = document.createElement('canvas');
+            const base = Math.ceil(10 * dpr);
+            strip.width = Math.round(w * dpr);
+            strip.height = base;
+            strip.style.cssText = `position:absolute;left:${x}px;top:${top - base / dpr}px;width:${w}px;height:${base / dpr}px`;
+            const context = strip.getContext('2d');
+            if (!context) return;
+            const pixels = context.createImageData(strip.width, base);
+            bank = { x, y: top, width: w, height: 8.5, strip, context, base, pixels };
+            drifts.replaceChildren(strip);
+        };
+
+        const growBank = () => {
+            if (layoutDirty) measureBank();
+            if (!bank) return;
+            const step = motion.matches ? 100 : Math.min(100, Math.round((time + 17) * 100 / 24));
+            let dirty = bank.step !== step;
+            bank.step = step;
+            for (let i = cleared.length - 1; i >= 0; i--) {
+                const mark = cleared[i];
+                const fill = Math.min(1, Math.max(0, Math.round((time - mark.at - 3) * 100 / 24) / 100));
+                if (mark.fill !== fill) dirty = true;
+                mark.fill = fill;
+                if (fill === 1) cleared.splice(i, 1);
+            }
+            if (dirty) textureBank(bank, step / 100);
+        };
+
+        const brushSnow = (event) => {
+            if (!snowEnabled || document.hidden || !event.isPrimary) return;
+            if (event.type === 'pointermove' && (motion.matches || event.pointerType === 'touch' ||
+                (!event.movementX && !event.movementY))) return;
+            if (event.pointerType === 'touch' && event.type !== 'pointerup') return;
+            if (event.pointerType !== 'touch' && event.type === 'pointerup') return;
+            if (event.pointerType === 'mouse' && !motion.matches) {
+                pointer = { x: event.clientX, y: event.clientY, moved: performance.now() };
+            }
+            if (event.target.closest?.('#site-nav, #gf-theme-switch, #mobile-nav')) return;
+            const reach = event.pointerType === 'touch' ? 12 : 3;
+            const offsetX = event.pageX - event.clientX;
+            const offsetY = event.pageY - event.clientY;
+            if (!bank || event.pageX < bank.x - reach || event.pageX > bank.x + bank.width + reach ||
+                event.pageY < bank.y - bank.height - reach || event.pageY > bank.y + reach) return;
+            const center = Math.max(0, Math.min(bank.width, event.pageX - bank.x));
+            const position = center / bank.width;
+            const nearby = cleared.find(mark => Math.abs(mark.position * bank.width - center) < 24);
+            if (nearby && time - nearby.at < 7) return;
+            const start = Math.max(0, center - 43);
+            const span = Math.min(bank.width, center + 43) - start;
+            const volume = span * bank.height * Math.min(bank.step / 100, nearby?.fill ?? 1);
+            if (nearby) cleared.splice(cleared.indexOf(nearby), 1);
+            cleared.push({ position, at: time });
+            if (motion.matches) {
+                growBank();
+                return;
+            }
+            const amount = Math.max(2, Math.round(volume * density * (.011 + Math.random() * .024)));
+            const impulse = .6 + Math.random() * .85;
+            const sweep = Math.max(-35, Math.min(35, event.movementX || 0));
+
+            for (let i = 0; i < amount && powder.length < 100; i++) {
+                const x = bank.x + start + Math.random() * span;
+                powder.push({
+                    x: x - offsetX, y: bank.y - offsetY - Math.random() * bank.height,
+                    vx: sweep + ((x - event.pageX) * .42 + Math.random() * 42 - 21) * impulse,
+                    vy: -Math.random() * 48 * impulse, radius: .55 + Math.random() ** 2 * 2.1,
+                    life: .48 + Math.random() * .66
+                });
+            }
+        };
+
+        const paintPowder = (dt) => {
+            if (!powder.length) return;
+            ctx.save();
+            ctx.fillStyle = '#fff';
+            ctx.strokeStyle = dark ? '#ffffff80' : '#77859b88';
+            ctx.lineWidth = .85;
+            for (let i = powder.length - 1; i >= 0; i--) {
+                const p = powder[i];
+                p.life -= dt;
+                if (p.life <= 0) {
+                    powder.splice(i, 1);
+                    continue;
+                }
+                p.vy += 260 * dt;
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                ctx.globalAlpha = Math.min(.9, p.life * 1.5);
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius, 0, turn);
+                ctx.fill();
+                ctx.stroke();
+            }
+            ctx.restore();
+        };
+
+        const paint = (dt) => {
+            time += dt;
+            const wind = 5 * Math.sin(time * .21) + 2 * Math.sin(time * .57);
+            ctx.clearRect(0, 0, width, height);
+            growBank();
+            paintPowder(dt);
+            ctx.fillStyle = ctx.strokeStyle = color;
+            ctx.shadowColor = chalk && !dark ? '#475569cc' : 'transparent';
+            ctx.shadowBlur = chalk && !dark ? 1.2 : 0;
+            const response = 1 - Math.exp(-9 * dt);
+            const range = 112;
+            for (const flake of flakes) {
+                const sway = Math.sin(time * (.6 + flake.radius * .25) + flake.phase);
+                let pushX = 0, pushY = 0;
+                if (pointer) {
+                    const dx = flake.x * (width + 12) - 6 - pointer.x;
+                    const dy = flake.y * (height + 12) - 6 - pointer.y;
+                    const distance = Math.hypot(dx, dy);
+                    if (distance < range) {
+                        const force = 235 * (1 - distance / range) ** 2 / Math.max(distance, 1);
+                        pushX = dx * force;
+                        pushY = dy * force;
+                    }
+                }
+                flake.vx += (pushX - flake.vx) * response;
+                flake.vy += (pushY - flake.vy) * response;
+                flake.x += dt * (wind + 6 * sway + flake.vx) / (width + 12);
+                flake.y += dt * (flake.speed + flake.vy) / (height + 12);
+                if (flake.y >= 1) {
+                    flake.y -= 1;
+                    flake.vx = flake.vy = 0;
+                    flake.x = Math.random();
+                }
+                flake.x -= Math.floor(flake.x);
+                const x = flake.x * (width + 12) - 6;
+                const y = flake.y * (height + 12) - 6;
+                const glint = Math.max(0, Math.sin(time * 1.4 + flake.phase)) ** 12;
+                ctx.globalAlpha = contrast * (flake.opacity + .09 * glint);
+                ctx.beginPath();
+                if (flake.crystal) {
+                    ctx.save();
+                    ctx.translate(x, y);
+                    ctx.rotate(flake.phase + .22 * sway);
+                    ctx.lineCap = 'round';
+                    ctx.lineJoin = 'round';
+                    ctx.lineWidth = 1.1;
+                    for (let arm = 0; arm < 6; arm++) {
+                        ctx.moveTo(0, 0);
+                        ctx.lineTo(0, 4.5);
+                        ctx.moveTo(-1.1, 3.6);
+                        ctx.lineTo(0, 2.5);
+                        ctx.lineTo(1.1, 3.6);
+                        ctx.rotate(turn / 6);
+                    }
+                    ctx.stroke();
+                    ctx.restore();
+                } else {
+                    ctx.arc(x, y, flake.radius, 0, turn);
+                    ctx.fill();
+                }
+            }
+        };
+
+        const tick = (now) => {
+            frame = requestAnimationFrame(tick);
+            const elapsed = now - last;
+            const interacting = pointer && now - pointer.moved < 500 && !modestDevice && density === 1;
+            if (last && elapsed < (interacting ? 16 : 32)) return;
+            slowFrames = elapsed > 55 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
+            if (slowFrames >= 15 && density > .4) {
+                density = Math.max(.4, density * .75);
+                resize();
+                slowFrames = 0;
+            }
+            paint(last ? Math.min(elapsed, 80) / 1000 : 0);
+            last = now;
+        };
+
+        const refresh = () => {
+            cancelAnimationFrame(frame);
+            last = 0;
+            clearPointer();
+            if (document.hidden || !snowEnabled) return;
+            resize();
+            layoutDirty = true;
+            if (motion.matches) powder.length = 0;
+            paint(0);
+            drifts.style.transitionDuration = canvas.style.transitionDuration = motion.matches ? '0s' : '.45s';
+            drifts.style.opacity = canvas.style.opacity = '1';
+            if (!motion.matches) frame = requestAnimationFrame(tick);
+        };
+
+        const updateColors = () => {
+            dark = root.dataset.theme === 'dark';
+            chalk = root.dataset.themeVariant === 'chalkboard';
+            color = chalk ? '#ffffff' : (dark ? '#e5f3ff' : '#638bb2');
+            layoutDirty = true;
+            contrast = dark ? (root.dataset.themeVariant === 'full-dark' ? .85 : 1) : (chalk ? 1.35 : .78);
+            if (motion.matches && snowEnabled && !document.hidden) paint(0);
+        };
+
+        const layoutObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
+            layoutDirty = true;
+            if (motion.matches && snowEnabled && !document.hidden) growBank();
+        }) : null;
+        if (header) layoutObserver?.observe(header);
+        if (headerContent && headerContent !== header) layoutObserver?.observe(headerContent);
+
+        const dispose = () => {
+            window.clearTimeout(removal);
+            cancelAnimationFrame(frame);
+            motion.removeEventListener('change', refresh);
+            document.removeEventListener('visibilitychange', onVisibility);
+            layoutObserver?.disconnect();
+            drifts.remove();
+            window.removeEventListener('blur', clearPointer);
+            document.removeEventListener('pointerleave', clearPointer);
+            document.removeEventListener('pointerup', brushSnow, true);
+            document.removeEventListener('pointermove', brushSnow, true);
+            document.removeEventListener('pointerdown', brushSnow, true);
+            window.removeEventListener('resize', refresh);
+            canvas.remove();
+            canvas.width = canvas.height = 0;
+            snowLayer = null;
+        };
+        const onVisibility = () => snowEnabled ? refresh() : dispose();
+
+        document.body.append(drifts, canvas);
+        window.addEventListener('blur', clearPointer);
+        document.addEventListener('pointerleave', clearPointer);
+        motion.addEventListener('change', refresh);
+        document.addEventListener('visibilitychange', onVisibility);
+        document.addEventListener('pointerup', brushSnow, { passive: true, capture: true });
+        document.addEventListener('pointermove', brushSnow, { passive: true, capture: true });
+        document.addEventListener('pointerdown', brushSnow, { passive: true, capture: true });
+        window.addEventListener('resize', refresh);
+        updateColors();
+        return {
+            updateColors,
+            dispose,
+            show() {
+                window.clearTimeout(removal);
+                // Establish the initial opacity before the first fade-in.
+                void getComputedStyle(canvas).opacity;
+                refresh();
+            },
+            hide() {
+                window.clearTimeout(removal);
+                cancelAnimationFrame(frame);
+                if (document.hidden || motion.matches) return dispose();
+                drifts.style.opacity = canvas.style.opacity = '0';
+                removal = window.setTimeout(dispose, 480);
+            }
+        };
+    };
+
     const themeSwitchHosts = [];
 
+    const syncFrost = () => {
+        if (!frostActive) {
+            snowLayer?.dispose();
+        } else if (snowEnabled) {
+            snowLayer ||= createSnowLayer();
+            snowLayer?.show();
+        } else {
+            snowLayer?.hide();
+        }
+        themeSwitchHosts.forEach(host => host.syncFrostOption());
+    };
+
+    const toggleFrost = () => {
+        if (!frostActive) return;
+        snowEnabled = !snowEnabled;
+        try {
+            localStorage.setItem(SNOW_STORAGE_KEY, String(snowEnabled));
+        } catch {
+            // Keep the manual choice for this page if storage is unavailable.
+        }
+        syncFrost();
+    };
+
+    const onFrostPreference = (event) => {
+        if (event.storageArea !== localStorage || (event.key !== SNOW_STORAGE_KEY && event.key !== null)) return;
+        const enabled = event.newValue !== 'false';
+        if (snowEnabled === enabled) return;
+        snowEnabled = enabled;
+        syncFrost();
+    };
+
+    const initFrostCalendar = () => {
+        let timer;
+        const checkSeason = () => {
+            window.clearTimeout(timer);
+            const now = new Date();
+            const year = now.getFullYear();
+            const start = new Date(year, 11, 1);
+            const end = new Date(year, 0, 15);
+            const active = FROST_DEV_MODE || now < end || now >= start;
+
+            if (active !== frostActive) {
+                frostActive = active;
+                snowEnabled = active && localStorage.getItem(SNOW_STORAGE_KEY) !== 'false';
+                if (active) window.addEventListener('storage', onFrostPreference);
+                else window.removeEventListener('storage', onFrostPreference);
+                syncFrost();
+            }
+
+            if (FROST_DEV_MODE) return;
+            // Local midnight, including DST. Browsers cap a timeout at ~24.8 days.
+            const next = now < end ? end : now < start ? start : new Date(year + 1, 0, 15);
+            timer = window.setTimeout(checkSeason, Math.min(next - now, 2147483647));
+        };
+
+        checkSeason();
+        if (FROST_DEV_MODE) return;
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) checkSeason();
+        });
+        window.addEventListener('pageshow', event => {
+            if (event.persisted) checkSeason();
+        });
+    };
+
     const syncThemeSwitchHosts = (theme, variant = currentThemeVariant) => {
+        snowLayer?.updateColors();
         themeSwitchHosts.forEach((host) => {
             host.setAttribute('theme', theme);
             host.setAttribute('resolved-theme', resolveTheme(theme));
@@ -1838,6 +2281,120 @@ License: BSD 3-Clause
         systemThemeQuery?.addListener?.(syncSystemTheme);
     }
 
+    const createFrostOption = (shadow, variantMenu, description) => {
+        const style = document.createElement('style');
+        style.textContent = `
+            .frost-separator {
+                height: 1px;
+                margin: 4px 2px 6px;
+                background: var(--menu-border);
+            }
+            .snow-option {
+                --ice: #24679d;
+                --ridge: #4787bf;
+                overflow: hidden;
+                background: linear-gradient(110deg, #70bfff12, #69b8ff29);
+                box-shadow: inset 0 0 0 1px #619ad538;
+            }
+            :host([resolved-theme="dark"]) .snow-option {
+                --ice: #acddff;
+                --ridge: #83caff;
+            }
+            .snow-option[aria-checked="true"] {
+                background: linear-gradient(110deg, #65baff20, #63bdff45);
+            }
+            .snow-option:hover, .snow-option:focus-visible {
+                box-shadow: inset 0 0 0 1px var(--ridge);
+            }
+            .snow-option .variant-label { color: var(--ice); }
+            .frost-landscape {
+                position: absolute;
+                bottom: 1px;
+                right: 37px;
+                width: 82px;
+                height: 40px;
+                color: var(--ridge);
+                fill: currentColor;
+                stroke: none;
+                pointer-events: none;
+                opacity: .48;
+            }
+            .snow-option[aria-checked="true"] .frost-landscape { opacity: .95; }
+            .snow-icon {
+                padding: 2px;
+                stroke-width: 1.65;
+                stroke-linecap: round;
+                stroke-linejoin: round;
+                color: var(--ice);
+                background: var(--menu-bg);
+            }
+            .snow-option[aria-checked="true"] .snow-icon {
+                color: #fff;
+                background: linear-gradient(145deg, #6688ac, #355578);
+                border-color: #547599;
+            }
+            .snow-track {
+                flex: 0 0 28px;
+                padding: 2px;
+                box-sizing: border-box;
+                background: var(--button-color);
+                border-radius: 999px;
+            }
+            .snow-track::before {
+                content: "";
+                display: block;
+                width: 12px;
+                height: 12px;
+                border-radius: 50%;
+                background: var(--thumb-bg);
+            }
+            .snow-option[aria-checked="true"] .snow-track {
+                background: var(--ice);
+            }
+            .snow-option[aria-checked="true"] .snow-track::before {
+                transform: translateX(12px);
+            }
+            @media (prefers-reduced-motion: no-preference) {
+                .snow-track::before { transition: transform .16s ease; }
+            }
+        `;
+        shadow.append(style);
+        variantMenu.insertAdjacentHTML('beforeend', `
+            <div class="frost-separator" role="separator"></div>
+            <button class="variant-option snow-option" type="button" role="menuitemcheckbox">
+                <svg class="variant-swatch snow-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 1.5v21M9.3 4l2.7 2.7L14.7 4M9.3 20l2.7-2.7 2.7 2.7"/>
+                    <path transform="rotate(60 12 12)" d="M12 1.5v21M9.3 4l2.7 2.7L14.7 4M9.3 20l2.7-2.7 2.7 2.7"/>
+                    <path transform="rotate(120 12 12)" d="M12 1.5v21M9.3 4l2.7 2.7L14.7 4M9.3 20l2.7-2.7 2.7 2.7"/>
+                </svg>
+                <span class="variant-label">Frost</span>
+                <svg class="frost-landscape" viewBox="0 0 82 40" aria-hidden="true">
+                    <path opacity=".2" d="M0 40 22 22 32 30 49 12 61 26 70 21 82 40Z"/>
+                    <path opacity=".4" d="M9 40 32 31 49 12 44 26 51 24 61 34 68 30 82 40Z"/>
+                    <path fill="white" d="m39 23 10-11 9 10-6-3-3 4-2-4Z"/>
+                    <path opacity=".55" d="M0 40 24 34 33 37 56 28 75 40Z"/>
+                    <path d="m29 7 1 4 4 1-4 1-1 4-1-4-4-1 4-1Z"/>
+                    <circle cx="13" cy="18" r="1"/><circle cx="42" cy="7" r=".8"/>
+                    <circle cx="63" cy="13" r="1.2"/><circle cx="72" cy="6" r=".8"/>
+                </svg>
+                <span class="snow-track" aria-hidden="true"></span>
+            </button>
+        `);
+        const separator = variantMenu.querySelector('.frost-separator');
+        const button = variantMenu.querySelector('.snow-option');
+        button.title = description;
+        button.setAttribute('aria-description', description);
+        button.addEventListener('click', toggleFrost);
+        return {
+            button,
+            remove() {
+                separator.remove();
+                button.remove();
+                style.remove();
+            }
+        };
+    };
+
     const createThemeSwitchHost = (hostId, options = {}) => {
         if (document.getElementById(hostId)) {
             return null;
@@ -1854,7 +2411,8 @@ License: BSD 3-Clause
         host.style.justifyContent = options.justifyContent || 'flex-start';
 
         const shadow = host.attachShadow({ mode: 'open' });
-        const themeTranslations = getUserNavI18n(getCurrentLocale());
+        const locale = getCurrentLocale();
+        const themeTranslations = getUserNavI18n(locale);
         const variantTranslations = themeTranslations.themeVariants || USER_NAV_I18N.en.themeVariants;
 
         shadow.innerHTML = `
@@ -2173,8 +2731,7 @@ License: BSD 3-Clause
         </div>
     `;
 
-        const modeLocale = getCurrentLocale();
-        const modeLabels = THEME_MODE_I18N[modeLocale] || THEME_MODE_I18N[modeLocale.split('-')[0]] || THEME_MODE_I18N.en;
+        const modeLabels = getTranslation(THEME_MODE_I18N, locale);
         ['light', 'system', 'dark'].forEach((mode, index) => {
             const button = shadow.querySelector(`button[data-theme-value="${mode}"]`);
             button.setAttribute('aria-label', modeLabels[index]);
@@ -2221,6 +2778,19 @@ License: BSD 3-Clause
         const closeVariantMenu = () => {
             variantMenu.hidden = true;
             variantToggle.setAttribute('aria-expanded', 'false');
+        };
+
+        let frostOption;
+        host.syncFrostOption = () => {
+            if (frostActive) {
+                frostOption ||= createFrostOption(shadow, variantMenu, themeTranslations.frostDescription);
+                frostOption.button.setAttribute('aria-checked', String(snowEnabled));
+            } else if (frostOption) {
+                if (shadow.activeElement === frostOption.button) variantToggle.focus();
+                frostOption.remove();
+                frostOption = null;
+            }
+            positionMobileVariantMenu();
         };
 
         const syncButtons = () => {
@@ -2279,6 +2849,7 @@ License: BSD 3-Clause
         host.setAttribute('resolved-theme', resolveTheme(currentTheme));
         host.setAttribute('theme-variant', currentThemeVariant);
         host.syncThemeButtons = syncButtons;
+        if (frostActive) host.syncFrostOption();
         syncButtons();
         return host;
     };
@@ -2460,7 +3031,7 @@ License: BSD 3-Clause
         const activeLink = Array.from(setGroup.querySelectorAll('a[href]')).find((link) => {
             try {
                 return new URL(link.href, window.location.href).searchParams.get('set') === activeSetId;
-            } catch (error) {
+            } catch {
                 return false;
             }
         });
@@ -2850,7 +3421,7 @@ License: BSD 3-Clause
         try {
             const storedStates = JSON.parse(localStorage.getItem(SIDEBAR_GROUP_STATE_KEY) || '{}');
             return storedStates && typeof storedStates === 'object' ? storedStates : {};
-        } catch (error) {
+        } catch {
             return {};
         }
     };
@@ -2860,7 +3431,7 @@ License: BSD 3-Clause
             const states = readSidebarGroupStates();
             states[groupKey] = collapsed;
             localStorage.setItem(SIDEBAR_GROUP_STATE_KEY, JSON.stringify(states));
-        } catch (error) {
+        } catch {
             // The controls still work when storage is unavailable.
         }
     };
@@ -2905,6 +3476,7 @@ License: BSD 3-Clause
         "he": ["בהיר", "מערכת", "כהה"],
         "hu": ["Világos", "Rendszer", "Sötét"],
         "mr": ["उजळ", "सिस्टम", "गडद"],
+        "ne": ["उज्यालो", "प्रणालीअनुसार", "गाढा"],
         "sr": ["Svetlo", "Sistem", "Tamno"],
         "sk": ["Svetlý", "Systém", "Tmavý"],
         "ug": ["يورۇق", "سىستېما", "قاراڭغۇ"],
@@ -2952,6 +3524,7 @@ License: BSD 3-Clause
         "he": ["סרגל כלי עיצוב", "הרחבה", "צמצום"],
         "hu": ["Formázási eszköztár", "Kibontás", "Összecsukás"],
         "mr": ["स्वरूपन साधनपट्टी", "विस्तृत करा", "संक्षिप्त करा"],
+        "ne": ["ढाँचा मिलाउने उपकरणपट्टी", "विस्तार गर्नुहोस्", "खुम्च्याउनुहोस्"],
         "sr": ["Traka za formatiranje", "Proširi", "Skupi"],
         "sk": ["Panel formátovania", "Rozbaliť", "Zbaliť"],
         "ug": ["فورماتلاش قورال بالداق", "كېڭەيتىش", "يىغىش"],
@@ -2960,7 +3533,7 @@ License: BSD 3-Clause
     };
     const getAccessibilityI18n = () => {
         const locale = getCurrentLocale();
-        return ACCESSIBILITY_I18N[locale] || ACCESSIBILITY_I18N[locale.split('-')[0]] || ACCESSIBILITY_I18N.en;
+        return getTranslation(ACCESSIBILITY_I18N, locale);
     };
 
     const getSidebarGroupLabel = (group) => {
@@ -3490,6 +4063,7 @@ License: BSD 3-Clause
         "he": ["העתקת קוד", "הורדת קוד", "הועתק", "ההעתקה נכשלה"],
         "hu": ["Kód másolása", "Kód letöltése", "Másolva", "A másolás sikertelen"],
         "mr": ["कोड कॉपी करा", "कोड डाउनलोड करा", "कॉपी केले", "कॉपी अयशस्वी"],
+        "ne": ["कोड प्रतिलिपि गर्नुहोस्", "कोड डाउनलोड गर्नुहोस्", "प्रतिलिपि गरियो", "प्रतिलिपि गर्न सकिएन"],
         "sr": ["Kopiraj kod", "Preuzmi kod", "Kopirano", "Kopiranje nije uspelo"],
         "sk": ["Kopírovať kód", "Stiahnuť kód", "Skopírované", "Kopírovanie zlyhalo"],
         "ug": ["كودنى كۆچۈرۈش", "كودنى چۈشۈرۈش", "كۆچۈرۈلدى", "كۆچۈرۈش مەغلۇپ بولدى"],
@@ -3537,6 +4111,7 @@ License: BSD 3-Clause
         "he": ["כל הגרסאות (ZIP)", "מכין ארכיון", "יצירת הארכיון נכשלה", "אין גרסאות זמינות"],
         "hu": ["Összes verzió (ZIP)", "Archívum előkészítése", "Az archívum létrehozása sikertelen", "Nincs elérhető verzió"],
         "mr": ["सर्व आवृत्त्या (ZIP)", "संग्रह तयार होत आहे", "संग्रह तयार करणे अयशस्वी", "कोणतीही आवृत्ती उपलब्ध नाही"],
+        "ne": ["सबै संस्करणहरू (ZIP)", "अभिलेख तयार हुँदै छ", "अभिलेख बनाउन सकिएन", "कुनै संस्करण उपलब्ध छैन"],
         "sr": ["Sve verzije (ZIP)", "Priprema arhive", "Kreiranje arhive nije uspelo", "Nema dostupnih verzija"],
         "sk": ["Všetky verzie (ZIP)", "Príprava archívu", "Vytvorenie archívu zlyhalo", "Nie sú dostupné žiadne verzie"],
         "ug": ["بارلىق نەشرلىرى (ZIP)", "ئارخىپ تەييارلىنىۋاتىدۇ", "ئارخىپ قۇرۇش مەغلۇپ بولدى", "ئىشلەتكىلى بولىدىغان نەشر يوق"],
@@ -3584,6 +4159,7 @@ License: BSD 3-Clause
         "he": ["ביטול ייצוא", "הייצוא בוטל"],
         "hu": ["Exportálás megszakítása", "Exportálás megszakítva"],
         "mr": ["निर्यात रद्द करा", "निर्यात रद्द झाली"],
+        "ne": ["निर्यात रद्द गर्नुहोस्", "निर्यात रद्द गरियो"],
         "sr": ["Otkaži izvoz", "Izvoz je otkazan"],
         "sk": ["Zrušiť export", "Export zrušený"],
         "ug": ["چىقىرىشنى ئەمەلدىن قالدۇرۇش", "چىقىرىش ئەمەلدىن قالدۇرۇلدى"],
@@ -3673,6 +4249,7 @@ License: BSD 3-Clause
         "he": ["חיפוש בקוד", "התוצאה הקודמת", "התוצאה הבאה"],
         "hu": ["Keresés a kódban", "Előző találat", "Következő találat"],
         "mr": ["कोडमध्ये शोधा", "मागील निकाल", "पुढील निकाल"],
+        "ne": ["कोडमा खोज्नुहोस्", "अघिल्लो नतिजा", "अर्को नतिजा"],
         "sr": ["Pretraži kod", "Prethodni rezultat", "Sledeći rezultat"],
         "sk": ["Hľadať v kóde", "Predchádzajúci výskyt", "Nasledujúci výskyt"],
         "ug": ["كودتىن ئىزدەش", "ئالدىنقى نەتىجە", "كېيىنكى نەتىجە"],
@@ -3720,6 +4297,7 @@ License: BSD 3-Clause
         "he": ["גרסה מוצגת", "גרסה שהוצגה בתחילה", "בטעינה…", "לא ניתן לטעון את הגרסה הזו. נסו שוב.", "לא ניתן לטעון את רשימת הגרסאות. נסו שוב.", "ניתוח", "מתבצע ניתוח…", "הניתוח אינו זמין בדפדפן הזה.", "שורות", "גודל ב־UTF-8", "פונקציות שהוצהרו (הערכה)", "תלויות @require", "הרשאות @grant", "אתרים @match", "תחביר JavaScript (גוף הפונקציה)", "תקין", "לא נבדק", "שגיאה", "סגירה", "גודל גופן הקוד בפיקסלים", "גררו או גללו כדי לשנות את הגודל. לחצו כדי להזין ערך.", "הכול (ZIP)", "בחירת גרסאות", "הבחנה בין אותיות גדולות וקטנות", "הדגשת כל השורה", "סגירת החיפוש"],
         "hu": ["Megjelenített verzió", "Eredetileg megjelenített verzió", "Betöltés…", "Nem sikerült betölteni ezt a verziót. Próbáld újra.", "Nem sikerült betölteni a verziólistát. Próbáld újra.", "Elemzés", "Elemzés folyamatban…", "Az elemzés ebben a böngészőben nem érhető el.", "Sorok", "UTF-8-méret", "Deklarált függvények (becslés)", "Függőségek @require", "Engedélyek @grant", "Webhelyek @match", "JavaScript-szintaxis (függvénytörzs)", "Érvényes", "Nincs ellenőrizve", "Hiba", "Bezárás", "A kód betűmérete képpontban", "Húzással vagy görgetéssel állítható. Kattintással megadható az érték.", "Mind (ZIP)", "Verziók kiválasztása", "Kis- és nagybetűk megkülönböztetése", "Teljes sor kiemelése", "Keresés bezárása"],
         "mr": ["दाखवलेली आवृत्ती", "सुरुवातीची आवृत्ती", "लोड होत आहे…", "ही आवृत्ती लोड करता आली नाही. पुन्हा प्रयत्न करा.", "आवृत्त्यांची यादी लोड करता आली नाही. पुन्हा प्रयत्न करा.", "विश्लेषण", "विश्लेषण सुरू आहे…", "या ब्राउझरमध्ये विश्लेषण उपलब्ध नाही.", "ओळी", "UTF-8 आकार", "घोषित फंक्शन्स (अंदाज)", "अवलंबित्वे @require", "परवानग्या @grant", "साइट्स @match", "JavaScript वाक्यरचना (फंक्शनचा मुख्य भाग)", "वैध", "तपासले नाही", "त्रुटी", "बंद करा", "पिक्सेलमध्ये कोडचा फॉन्ट आकार", "आकार बदलण्यासाठी ओढा किंवा स्क्रोल करा. मूल्य लिहिण्यासाठी क्लिक करा.", "सर्व (ZIP)", "आवृत्त्या निवडा", "मोठी आणि लहान अक्षरे वेगळी माना", "संपूर्ण ओळ हायलाइट करा", "शोध बंद करा"],
+        "ne": ["देखाइएको संस्करण", "सुरुको संस्करण", "लोड हुँदै छ…", "यो संस्करण लोड गर्न सकिएन। फेरि प्रयास गर्नुहोस्।", "संस्करणहरूको सूची लोड गर्न सकिएन। फेरि प्रयास गर्नुहोस्।", "विश्लेषण", "विश्लेषण हुँदै छ…", "यो ब्राउजरमा विश्लेषण उपलब्ध छैन।", "पङ्क्तिहरू", "UTF-8 आकार", "घोषित फङ्सनहरू (अनुमानित)", "निर्भरताहरू @require", "अनुमतिहरू @grant", "साइटहरू @match", "JavaScript वाक्यविन्यास (फङ्सनको मुख्य भाग)", "मान्य", "जाँच गरिएको छैन", "त्रुटि", "बन्द गर्नुहोस्", "कोडको अक्षरको आकार पिक्सेलमा", "मिलाउन तान्नुहोस् वा स्क्रोल गर्नुहोस्। सम्पादन गर्न क्लिक गर्नुहोस्।", "सबै (ZIP)", "संस्करणहरू छान्नुहोस्", "ठूला र साना अक्षर छुट्याउनुहोस्", "पूरै पङ्क्ति हाइलाइट गर्नुहोस्", "खोज बन्द गर्नुहोस्"],
         "sr": ["Prikazana verzija", "Prvobitno prikazana verzija", "Učitavanje…", "Ova verzija nije mogla da se učita. Pokušajte ponovo.", "Spisak verzija nije mogao da se učita. Pokušajte ponovo.", "Analiza", "Analiza je u toku…", "Analiza nije dostupna u ovom pregledaču.", "Redovi", "Veličina u UTF-8", "Deklarisane funkcije (procena)", "Zavisnosti @require", "Dozvole @grant", "Sajtovi @match", "JavaScript sintaksa (telo funkcije)", "Ispravna", "Nije proverena", "Greška", "Zatvori", "Veličina fonta koda u pikselima", "Prevucite ili pomerite točkić za podešavanje. Kliknite za unos vrednosti.", "Sve (ZIP)", "Izaberi verzije", "Razlikuj velika i mala slova", "Istakni ceo red", "Zatvori pretragu"],
         "sk": ["Zobrazená verzia", "Pôvodne zobrazená verzia", "Načítava sa…", "Túto verziu sa nepodarilo načítať. Skúste to znova.", "Zoznam verzií sa nepodarilo načítať. Skúste to znova.", "Analýza", "Prebieha analýza…", "Analýza nie je v tomto prehliadači dostupná.", "Riadky", "Veľkosť v UTF-8", "Deklarované funkcie (odhad)", "Závislosti @require", "Oprávnenia @grant", "Weby @match", "Syntax JavaScriptu (telo funkcie)", "Platná", "Neoverená", "Chyba", "Zavrieť", "Veľkosť písma kódu v pixeloch", "Veľkosť upravíte potiahnutím alebo kolieskom. Kliknutím zadáte hodnotu.", "Všetky (ZIP)", "Vybrať verzie", "Rozlišovať malé a veľké písmená", "Zvýrazniť celý riadok", "Zavrieť vyhľadávanie"],
         "ug": ["كۆرسىتىلگەن نەشرى", "دەسلەپكى نەشرى", "يۈكلىنىۋاتىدۇ…", "بۇ نەشرىنى يۈكلىگىلى بولمىدى. قايتا سىناڭ.", "نەشر تىزىملىكىنى يۈكلىگىلى بولمىدى. قايتا سىناڭ.", "تەھلىل", "تەھلىل قىلىنىۋاتىدۇ…", "بۇ توركۆرگۈچتە تەھلىل ئىشلەتكىلى بولمايدۇ.", "قۇرلار", "UTF-8 دىكى چوڭلۇقى", "ئېلان قىلىنغان فۇنكسىيەلەر (مۆلچەر)", "بېقىندىلىقلار @require", "ئىجازەتلەر @grant", "تور بېكەتلىرى @match", "JavaScript گرامماتىكىسى (فۇنكسىيە گەۋدىسى)", "ئىناۋەتلىك", "تەكشۈرۈلمىدى", "خاتالىق", "تاقاش", "كود خەت چوڭلۇقى (پىكسېل)", "چوڭلۇقنى تەڭشەش ئۈچۈن سۆرەڭ ياكى سىيرىڭ. قىممەت كىرگۈزۈش ئۈچۈن چېكىڭ.", "ھەممىسى (ZIP)", "نەشرلەرنى تاللاش", "چوڭ ۋە كىچىك ھەرپلەرنى پەرقلەندۈرۈش", "پۈتۈن قۇرنى گەۋدىلەندۈرۈش", "ئىزدەشنى تاقاش"],
@@ -3733,7 +4311,7 @@ License: BSD 3-Clause
             analysis, working, unavailable, lines, size, functions,
             imports, grants, matches, syntax, valid, syntaxUnavailable, syntaxError,
             close, fontSize, fontHint, zipAll, zipChoose, matchCase, wholeLine, closeSearch
-        ] = CODE_WORKSPACE_I18N[locale] || CODE_WORKSPACE_I18N[locale.split('-')[0]] || CODE_WORKSPACE_I18N.en;
+        ] = getTranslation(CODE_WORKSPACE_I18N, locale);
         return {
             version, original, loading, failed, versionError,
             analysis, working, unavailable, lines, size, functions,
@@ -3742,13 +4320,34 @@ License: BSD 3-Clause
         };
     };
 
+    const readCodePreference = (key, fallback) => {
+        try {
+            return localStorage.getItem(key) || fallback;
+        } catch {
+            return fallback;
+        }
+    };
+
+    const saveCodePreference = (key, value) => {
+        try {
+            localStorage.setItem(key, value);
+        } catch (error) {
+            reportStorageErrorOnce('save code preferences', error);
+        }
+    };
+
+    const exportFileStem = (value, fallback, limit) => {
+        const safe = Array.from(String(value || fallback), char =>
+            char.charCodeAt(0) < 32 || /[\\/:*?"<>|]/.test(char) ? '_' : char
+        ).join('');
+        return safe.trim().slice(0, limit) || fallback;
+    };
+
     const initCodeWorkspace = ({ pre, group, downloadGroup, displayGroup, locale, labels: t, onCodeChange }) => {
         const root = document.querySelector('#script-content');
         const match = location.pathname.match(/\/scripts\/(\d+)(?:[-/]|$)/);
         if (!root || !match) return;
         const scriptId = match[1];
-        const readPreference = (key, fallback) => { try { return localStorage.getItem(key) || fallback; } catch { return fallback; } };
-        const savePreference = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
         const make = (tag, className, text) => { const el = document.createElement(tag); if (className) el.className = className; if (text != null) el.textContent = text; return el; };
         const style = make('style');
         style.textContent = `
@@ -3822,7 +4421,7 @@ License: BSD 3-Clause
         fontInput.setAttribute('aria-label', t.fontSize);
         fontControl.title = t.fontHint;
         const defaultSize = 14;
-        const savedSize = Number(readPreference('gfplus-code-font-size', String(defaultSize)));
+        const savedSize = Number(readCodePreference('gfplus-code-font-size', String(defaultSize)));
         const clampSize = value => Math.max(minSize, Math.min(maxSize, value));
         let fontSize = Number.isFinite(savedSize) && savedSize >= minSize && savedSize <= maxSize ? Math.round(savedSize) : defaultSize;
         let fontSyncTimer = 0;
@@ -3838,7 +4437,7 @@ License: BSD 3-Clause
             pre.style.setProperty('--hljs-line-height', `${Math.round(fontSize * 1.7)}px`);
             clearTimeout(fontSyncTimer);
             if (persist) {
-                savePreference('gfplus-code-font-size', String(fontSize));
+                saveCodePreference('gfplus-code-font-size', String(fontSize));
                 fontSyncTimer = window.setTimeout(scheduleLineNumberSync, 120);
             }
         };
@@ -3898,7 +4497,7 @@ License: BSD 3-Clause
             fontControl.classList.remove('is-dragging');
             if (moved) {
                 positionStrip(fontSize);
-                savePreference('gfplus-code-font-size', String(fontSize));
+                saveCodePreference('gfplus-code-font-size', String(fontSize));
                 clearTimeout(fontSyncTimer);
                 scheduleLineNumberSync();
             }
@@ -3991,7 +4590,9 @@ License: BSD 3-Clause
                         if (!/^\d+$/.test(id || '') || !filename) return;
                         const option=make('option','',`${entry.version || id}${entry.created_at ? ' · '+String(entry.created_at).slice(0,10) : ''}`); option.value=id;
                         option.dataset.url=new URL(`/scripts/${scriptId}/${id}/${filename}`,`https://update.${url.hostname}`).href; fragment.append(option);
-                    } catch {}
+                    } catch {
+                        return;
+                    }
                 });
                 versions.replaceChildren(original,fragment); versions.value=lastVersion; versionsLoaded=true; versions.title=t.version;
             } catch { versions.title=t.versionError; }
@@ -4103,10 +4704,10 @@ License: BSD 3-Clause
         if (!controls || !pre || controls.hasAttribute('data-gfplus-code-tools')) return;
         const locale = getCurrentLocale();
         const labels = getCodeWorkspaceLabels(locale);
-        const [copyLabel, downloadLabel, copiedLabel, failedLabel] = CODE_TOOLS_I18N[locale] || CODE_TOOLS_I18N[locale.split('-')[0]] || CODE_TOOLS_I18N.en;
-        const [archiveLabel, preparingLabel, archiveFailedLabel, noVersionsLabel] = CODE_ARCHIVE_I18N[locale] || CODE_ARCHIVE_I18N[locale.split('-')[0]] || CODE_ARCHIVE_I18N.en;
-        const [searchLabel, previousLabel, nextLabel] = CODE_SEARCH_I18N[locale] || CODE_SEARCH_I18N[locale.split('-')[0]] || CODE_SEARCH_I18N.en;
-        const [cancelLabel, cancelledLabel] = CODE_EXPORT_PROGRESS_I18N[locale] || CODE_EXPORT_PROGRESS_I18N[locale.split('-')[0]] || CODE_EXPORT_PROGRESS_I18N.en;
+        const [copyLabel, downloadLabel, copiedLabel, failedLabel] = getTranslation(CODE_TOOLS_I18N, locale);
+        const [archiveLabel, preparingLabel, archiveFailedLabel, noVersionsLabel] = getTranslation(CODE_ARCHIVE_I18N, locale);
+        const [searchLabel, previousLabel, nextLabel] = getTranslation(CODE_SEARCH_I18N, locale);
+        const [cancelLabel, cancelledLabel] = getTranslation(CODE_EXPORT_PROGRESS_I18N, locale);
         const style = document.createElement('style');
         style.textContent = `
             .gf-code-tools-row { display: flex; flex-wrap: wrap; align-items: flex-end; column-gap: .65rem; row-gap: .4rem; margin-block: .65rem 0; }
@@ -4223,8 +4824,10 @@ License: BSD 3-Clause
         addFormat('original', isStyle() ? '.user.css' : '.user.js');
         addFormat('plain', isStyle() ? '.css' : '.js');
         addFormat('text', '.txt');
-        try { const saved = localStorage.getItem('gfplus-code-export-format'); if (['original', 'plain', 'text'].includes(saved)) format.value = saved; } catch {}
-        format.addEventListener('change', () => { try { localStorage.setItem('gfplus-code-export-format', format.value); } catch {} });
+        const formatKey = 'gfplus-code-export-format';
+        const savedFormat = readCodePreference(formatKey, 'original');
+        if (['original', 'plain', 'text'].includes(savedFormat)) format.value = savedFormat;
+        format.addEventListener('change', () => saveCodePreference(formatKey, format.value));
         const exportExtension = (original) => format.value === 'text' ? '.txt' : format.value === 'plain' ? (original.endsWith('.css') ? '.css' : '.js') : original;
         copy.addEventListener('click', async () => {
             try {
@@ -4238,7 +4841,7 @@ License: BSD 3-Clause
             const code = getCodeTextFromPre(pre);
             const originalExtension = isStyle() ? '.user.css' : '.user.js';
             const nameMatch = code.match(/^\s*\/\/\s*@name\s+(.+)$/m) || code.match(/^\s*\*\s*@name\s+(.+)$/m);
-            const base = (nameMatch?.[1] || 'script').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').trim().slice(0, 120) || 'script';
+            const base = exportFileStem(nameMatch?.[1], 'script', 120);
             const objectUrl = URL.createObjectURL(new Blob([code], { type: 'text/plain;charset=utf-8' }));
             const link = document.createElement('a'); link.href = objectUrl; link.download = `${base}${exportExtension(originalExtension)}`;
             document.body.appendChild(link); link.click(); link.remove();
@@ -4329,7 +4932,7 @@ License: BSD 3-Clause
                             if (!filename) throw new Error('Missing code filename');
                             const downloadUrl = new URL(`/scripts/${scriptId}/${versionId}/${filename}`, `https://update.${codeUrl.hostname}`);
                             const bytes = await request(downloadUrl, 'bytes');
-                            const versionName = String(version.version || 'version').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').trim().slice(0, 80) || 'version';
+                            const versionName = exportFileStem(version.version, 'version', 80);
                             const extension = /\.user\.css$/i.test(codeUrl.pathname) ? '.user.css' : /\.user\.js$/i.test(codeUrl.pathname) ? '.user.js' : '.js';
                             files[index] = { name: `${versionId}-${versionName}${exportExtension(extension)}`, bytes };
                             complete++;
@@ -4575,7 +5178,7 @@ License: BSD 3-Clause
 
         try {
             return new URL(iconUrl, baseUrl).href;
-        } catch (error) {
+        } catch {
             return iconUrl;
         }
     };
@@ -4646,7 +5249,7 @@ License: BSD 3-Clause
                         return metadata;
                     }
                 }
-            } catch (error) {
+            } catch {
                 // Fall back to a full response below.
             }
 
@@ -4655,7 +5258,7 @@ License: BSD 3-Clause
                 if (response.ok) {
                     return extractScriptMetadata(await response.text(), codeUrl);
                 }
-            } catch (error) {
+            } catch {
                 // The caller renders its existing fallback or unavailable state.
             }
 
@@ -5012,7 +5615,6 @@ License: BSD 3-Clause
         console.warn(`GreasyFork Premium: unable to ${operation}.`, error);
     };
 
-    const getCurrentLocale = () => (window.location.pathname.match(/^\/([a-z]{2,3}(?:-(?:[A-Z]{2}|[0-9]{3}))?)(?:\/|$)/) || [null, 'en'])[1];
     const buildFavoriteHtmlHeaders = () => ({
         Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
     });
@@ -6551,6 +7153,7 @@ License: BSD 3-Clause
             },
             install: 'Install',
             themeToggle: 'Toggle theme',
+            frostDescription: 'Snow effect',
             themeVariants: {
                 menu: 'Theme styles',
                 normal: 'Classic',
@@ -6628,6 +7231,7 @@ License: BSD 3-Clause
             },
             install: 'Installer',
             themeToggle: 'Changer de thème',
+            frostDescription: 'Effet de neige',
             themeVariants: {
                 menu: 'Styles de thème',
                 normal: 'Classique',
@@ -6705,6 +7309,7 @@ License: BSD 3-Clause
             },
             install: 'Instalar',
             themeToggle: 'Cambiar tema',
+            frostDescription: 'Efecto de nieve',
             themeVariants: { menu: 'Estilos de tema', normal: 'Clásico', fullDark: 'Negro profundo', chalkboard: 'Chalkboard' },
             density: { label: 'Densidad', compact: 'Compacta', comfortable: 'Cómoda', detailed: 'Detallada' },
             permissions: 'Permisos',
@@ -6777,6 +7382,7 @@ License: BSD 3-Clause
             },
             install: 'Installieren',
             themeToggle: 'Design wechseln',
+            frostDescription: 'Schneeeffekt',
             themeVariants: { menu: 'Themenstile', normal: 'Klassisch', fullDark: 'Tiefschwarz', chalkboard: 'Chalkboard' },
             density: { label: 'Dichte', compact: 'Kompakt', comfortable: 'Komfortabel', detailed: 'Detailliert' },
             permissions: 'Berechtigungen',
@@ -6849,6 +7455,7 @@ License: BSD 3-Clause
             },
             install: 'Installare',
             themeToggle: 'Cambia tema',
+            frostDescription: 'Effetto neve',
             themeVariants: { menu: 'Stili del tema', normal: 'Classico', fullDark: 'Nero profondo', chalkboard: 'Chalkboard' },
             density: { label: 'Densità', compact: 'Compatta', comfortable: 'Confortevole', detailed: 'Dettagliata' },
             permissions: 'Autorizzazioni',
@@ -6921,6 +7528,7 @@ License: BSD 3-Clause
             },
             install: 'Instalar',
             themeToggle: 'Mudar tema',
+            frostDescription: 'Efeito de neve',
             themeVariants: { menu: 'Estilos de tema', normal: 'Clássico', fullDark: 'Preto profundo', chalkboard: 'Chalkboard' },
             density: { label: 'Densidade', compact: 'Compacta', comfortable: 'Confortável', detailed: 'Detalhada' },
             permissions: 'Permissões',
@@ -6993,6 +7601,7 @@ License: BSD 3-Clause
             },
             install: 'Установить',
             themeToggle: 'Переключить тему',
+            frostDescription: 'Эффект снега',
             themeVariants: { menu: 'Стили темы', normal: 'Классическая', fullDark: 'Глубокий чёрный', chalkboard: 'Chalkboard' },
             density: { label: 'Плотность', compact: 'Компактный', comfortable: 'Комфортный', detailed: 'Подробный' },
             permissions: 'Разрешения',
@@ -7065,6 +7674,7 @@ License: BSD 3-Clause
             },
             install: 'インストール',
             themeToggle: 'テーマを切り替え',
+            frostDescription: '雪のエフェクト',
             themeVariants: { menu: 'テーマスタイル', normal: 'クラシック', fullDark: 'ディープブラック', chalkboard: 'Chalkboard' },
             density: { label: '表示密度', compact: 'コンパクト', comfortable: '標準', detailed: '詳細' },
             permissions: '権限',
@@ -7137,6 +7747,7 @@ License: BSD 3-Clause
             },
             install: '安装',
             themeToggle: '切换主题',
+            frostDescription: '飘雪效果',
             themeVariants: { menu: '主题样式', normal: '经典', fullDark: '深黑', chalkboard: 'Chalkboard' },
             density: { label: '密度', compact: '紧凑', comfortable: '舒适', detailed: '详细' },
             permissions: '权限',
@@ -7209,6 +7820,7 @@ License: BSD 3-Clause
             },
             install: '安裝',
             themeToggle: '切換主題',
+            frostDescription: '飄雪效果',
             themeVariants: { menu: '主題樣式', normal: '經典', fullDark: '深黑', chalkboard: 'Chalkboard' },
             density: { label: '密度', compact: '緊湊', comfortable: '舒適', detailed: '詳細' },
             permissions: '權限',
@@ -7281,6 +7893,7 @@ License: BSD 3-Clause
             },
             install: 'تثبيت',
             themeToggle: 'تبديل المظهر',
+            frostDescription: 'تأثير الثلج',
             themeVariants: { menu: 'أنماط السمة', normal: 'كلاسيكي', fullDark: 'أسود عميق', chalkboard: 'Chalkboard' },
             density: { label: 'الكثافة', compact: 'مضغوط', comfortable: 'مريح', detailed: 'مفصل' },
             permissions: 'الأذونات',
@@ -7353,6 +7966,7 @@ License: BSD 3-Clause
             },
             install: 'इंस्टॉल करें',
             themeToggle: 'थीम बदलें',
+            frostDescription: 'बर्फ़बारी का प्रभाव',
             themeVariants: { menu: 'थीम शैलियाँ', normal: 'क्लासिक', fullDark: 'गहरा काला', chalkboard: 'Chalkboard' },
             density: { label: 'घनत्व', compact: 'संक्षिप्त', comfortable: 'आरामदायक', detailed: 'विस्तृत' },
             permissions: 'अनुमतियाँ',
@@ -7424,6 +8038,7 @@ License: BSD 3-Clause
             },
             install: 'ইনস্টল করুন',
             themeToggle: 'থিম বদলান',
+            frostDescription: 'তুষারপাতের প্রভাব',
             themeVariants: { menu: 'থিমের ধরন', normal: 'ক্লাসিক', fullDark: 'গভীর কালো', chalkboard: 'Chalkboard' },
             density: { label: 'ঘনত্ব', compact: 'সংক্ষিপ্ত', comfortable: 'আরামদায়ক', detailed: 'বিস্তারিত' },
             permissions: 'অনুমতিসমূহ',
@@ -7496,6 +8111,7 @@ License: BSD 3-Clause
             },
             install: 'انسٹال کریں',
             themeToggle: 'تھیم تبدیل کریں',
+            frostDescription: 'برف باری کا اثر',
             themeVariants: { menu: 'تھیم کے انداز', normal: 'کلاسک', fullDark: 'گہرا سیاہ', chalkboard: 'Chalkboard' },
             density: { label: 'کثافت', compact: 'مختصر', comfortable: 'آرام دہ', detailed: 'تفصیلی' },
             permissions: 'اجازتیں',
@@ -7568,6 +8184,7 @@ License: BSD 3-Clause
             },
             install: 'ഇൻസ്റ്റാൾ ചെയ്യുക',
             themeToggle: 'തീം മാറ്റുക',
+            frostDescription: 'മഞ്ഞുവീഴ്ചാ പ്രഭാവം',
             themeVariants: { menu: 'തീം ശൈലികൾ', normal: 'ക്ലാസിക്', fullDark: 'കടും കറുപ്പ്', chalkboard: 'Chalkboard' },
             density: { label: 'സാന്ദ്രത', compact: 'ഒതുക്കമുള്ള', comfortable: 'സുഖപ്രദമായ', detailed: 'വിശദമായ' },
             permissions: 'അനുമതികൾ',
@@ -7640,6 +8257,7 @@ License: BSD 3-Clause
             },
             install: '설치',
             themeToggle: '테마 전환',
+            frostDescription: '눈 효과',
             themeVariants: { menu: '테마 스타일', normal: '클래식', fullDark: '딥 블랙', chalkboard: 'Chalkboard' },
             density: { label: '밀도', compact: '좁게', comfortable: '보통', detailed: '자세히' },
             permissions: '권한',
@@ -7712,6 +8330,7 @@ License: BSD 3-Clause
             },
             install: 'Yükle',
             themeToggle: 'Tema değiştir',
+            frostDescription: 'Kar efekti',
             themeVariants: { menu: 'Tema stilleri', normal: 'Klasik', fullDark: 'Derin siyah', chalkboard: 'Chalkboard' },
             density: { label: 'Yoğunluk', compact: 'Kompakt', comfortable: 'Rahat', detailed: 'Ayrıntılı' },
             permissions: 'İzinler',
@@ -7784,6 +8403,7 @@ License: BSD 3-Clause
             },
             install: 'Zainstaluj',
             themeToggle: 'Przełącz motyw',
+            frostDescription: 'Efekt śniegu',
             themeVariants: { menu: 'Style motywu', normal: 'Klasyczny', fullDark: 'Głęboka czerń', chalkboard: 'Chalkboard' },
             density: { label: 'Gęstość', compact: 'Kompaktowy', comfortable: 'Wygodny', detailed: 'Szczegółowy' },
             permissions: 'Uprawnienia',
@@ -7856,6 +8476,7 @@ License: BSD 3-Clause
             },
             install: 'Installeren',
             themeToggle: 'Thema wisselen',
+            frostDescription: 'Sneeuweffect',
             themeVariants: { menu: 'Themastijlen', normal: 'Klassiek', fullDark: 'Diepzwart', chalkboard: 'Chalkboard' },
             density: { label: 'Dichtheid', compact: 'Compact', comfortable: 'Comfortabel', detailed: 'Gedetailleerd' },
             permissions: 'Machtigingen',
@@ -7928,6 +8549,7 @@ License: BSD 3-Clause
             },
             install: 'Installera',
             themeToggle: 'Växla tema',
+            frostDescription: 'Snöeffekt',
             themeVariants: { menu: 'Temastilar', normal: 'Klassisk', fullDark: 'Djupsvart', chalkboard: 'Chalkboard' },
             density: { label: 'Täthet', compact: 'Kompakt', comfortable: 'Bekväm', detailed: 'Detaljerad' },
             permissions: 'Behörigheter',
@@ -8000,6 +8622,7 @@ License: BSD 3-Clause
             },
             install: 'Instalează',
             themeToggle: 'Comută tema',
+            frostDescription: 'Efect de ninsoare',
             themeVariants: { menu: 'Stiluri de temă', normal: 'Clasic', fullDark: 'Negru profund', chalkboard: 'Chalkboard' },
             density: { label: 'Densitate', compact: 'Compact', comfortable: 'Confortabil', detailed: 'Detaliat' },
             permissions: 'Permisiuni',
@@ -8072,6 +8695,7 @@ License: BSD 3-Clause
             },
             install: 'Cài đặt',
             themeToggle: 'Chuyển giao diện',
+            frostDescription: 'Hiệu ứng tuyết rơi',
             themeVariants: { menu: 'Kiểu giao diện', normal: 'Cổ điển', fullDark: 'Đen sâu', chalkboard: 'Chalkboard' },
             density: { label: 'Mật độ', compact: 'Thu gọn', comfortable: 'Thoải mái', detailed: 'Chi tiết' },
             permissions: 'Quyền',
@@ -8144,6 +8768,7 @@ License: BSD 3-Clause
             },
             install: 'Pasang',
             themeToggle: 'Ganti tema',
+            frostDescription: 'Efek salju',
             themeVariants: { menu: 'Gaya tema', normal: 'Klasik', fullDark: 'Hitam pekat', chalkboard: 'Chalkboard' },
             density: { label: 'Kepadatan', compact: 'Ringkas', comfortable: 'Nyaman', detailed: 'Terperinci' },
             permissions: 'Izin',
@@ -8216,6 +8841,7 @@ License: BSD 3-Clause
             },
             install: 'Pasang',
             themeToggle: 'Tukar tema',
+            frostDescription: 'Kesan salji',
             themeVariants: { menu: 'Gaya tema', normal: 'Klasik', fullDark: 'Hitam pekat', chalkboard: 'Chalkboard' },
             density: { label: 'Kepadatan', compact: 'Padat', comfortable: 'Selesa', detailed: 'Terperinci' },
             permissions: 'Kebenaran',
@@ -8288,6 +8914,7 @@ License: BSD 3-Clause
             },
             install: 'Усталяваць',
             themeToggle: 'Пераключыць тэму',
+            frostDescription: 'Эфект снегу',
             themeVariants: { menu: 'Стылі тэмы', normal: 'Класічная', fullDark: 'Глыбокі чорны', chalkboard: 'Chalkboard' },
             density: { label: 'Шчыльнасць', compact: 'Кампактна', comfortable: 'Зручна', detailed: 'Падрабязна' },
             permissions: 'Дазволы',
@@ -8360,6 +8987,7 @@ License: BSD 3-Clause
             },
             install: 'Installer',
             themeToggle: 'Bytt tema',
+            frostDescription: 'Snøeffekt',
             themeVariants: { menu: 'Temastiler', normal: 'Klassisk', fullDark: 'Dypsvart', chalkboard: 'Chalkboard' },
             density: { label: 'Tetthet', compact: 'Kompakt', comfortable: 'Komfortabel', detailed: 'Detaljert' },
             permissions: 'Tillatelser',
@@ -8432,6 +9060,7 @@ License: BSD 3-Clause
             },
             install: 'Инсталиране',
             themeToggle: 'Смяна на темата',
+            frostDescription: 'Ефект на сняг',
             themeVariants: { menu: 'Стилове на темата', normal: 'Класическа', fullDark: 'Дълбоко черно', chalkboard: 'Chalkboard' },
             density: { label: 'Плътност', compact: 'Компактна', comfortable: 'Удобна', detailed: 'Подробна' },
             permissions: 'Разрешения',
@@ -8504,6 +9133,7 @@ License: BSD 3-Clause
             },
             install: 'Instaliraj',
             themeToggle: 'Promijeni temu',
+            frostDescription: 'Efekt snijega',
             themeVariants: { menu: 'Stilovi teme', normal: 'Klasična', fullDark: 'Duboka crna', chalkboard: 'Chalkboard' },
             density: { label: 'Gustoća', compact: 'Kompaktno', comfortable: 'Udobno', detailed: 'Detaljno' },
             permissions: 'Dopuštenja',
@@ -8576,6 +9206,7 @@ License: BSD 3-Clause
             },
             install: 'Nainstalovat',
             themeToggle: 'Přepnout motiv',
+            frostDescription: 'Efekt sněžení',
             themeVariants: { menu: 'Styly motivu', normal: 'Klasický', fullDark: 'Hluboká černá', chalkboard: 'Chalkboard' },
             density: { label: 'Hustota', compact: 'Kompaktní', comfortable: 'Pohodlná', detailed: 'Podrobná' },
             permissions: 'Oprávnění',
@@ -8648,6 +9279,7 @@ License: BSD 3-Clause
             },
             install: 'Installer',
             themeToggle: 'Skift tema',
+            frostDescription: 'Sneeffekt',
             themeVariants: { menu: 'Temastile', normal: 'Klassisk', fullDark: 'Dyb sort', chalkboard: 'Chalkboard' },
             density: { label: 'Tæthed', compact: 'Kompakt', comfortable: 'Behagelig', detailed: 'Detaljeret' },
             permissions: 'Tilladelser',
@@ -8720,6 +9352,7 @@ License: BSD 3-Clause
             },
             install: 'Instali',
             themeToggle: 'Ŝanĝi etoson',
+            frostDescription: 'Neĝefekto',
             themeVariants: { menu: 'Etosaj stiloj', normal: 'Klasika', fullDark: 'Profunde nigra', chalkboard: 'Chalkboard' },
             density: { label: 'Denseco', compact: 'Kompakta', comfortable: 'Komforta', detailed: 'Detala' },
             permissions: 'Permesoj',
@@ -8792,6 +9425,7 @@ License: BSD 3-Clause
             },
             install: 'I-install',
             themeToggle: 'Palitan ang tema',
+            frostDescription: 'Epekto ng niyebe',
             themeVariants: { menu: 'Mga estilo ng tema', normal: 'Klasiko', fullDark: 'Napakaitim', chalkboard: 'Chalkboard' },
             density: { label: 'Densidad', compact: 'Siksik', comfortable: 'Komportable', detailed: 'Detalyado' },
             permissions: 'Mga Pahintulot',
@@ -8864,6 +9498,7 @@ License: BSD 3-Clause
             },
             install: 'Asenna',
             themeToggle: 'Vaihda teemaa',
+            frostDescription: 'Lumisade-efekti',
             themeVariants: { menu: 'Teematyylit', normal: 'Klassinen', fullDark: 'Syvänmusta', chalkboard: 'Chalkboard' },
             density: { label: 'Tiheys', compact: 'Tiivis', comfortable: 'Mukava', detailed: 'Yksityiskohtainen' },
             permissions: 'Käyttöoikeudet',
@@ -8936,6 +9571,7 @@ License: BSD 3-Clause
             },
             install: 'دامەزراندن',
             themeToggle: 'گۆڕینی ڕووکار',
+            frostDescription: 'کاریگەری بەفر',
             themeVariants: { menu: 'شێوازەکانی ڕووکار', normal: 'کلاسیک', fullDark: 'ڕەشی قووڵ', chalkboard: 'Chalkboard' },
             density: { label: 'چڕی', compact: 'پڕ', comfortable: 'ئاسوودە', detailed: 'ورد' },
             permissions: 'ڕێگەپێدانەکان',
@@ -9008,6 +9644,7 @@ License: BSD 3-Clause
             },
             install: 'დაყენება',
             themeToggle: 'თემის შეცვლა',
+            frostDescription: 'თოვლის ეფექტი',
             themeVariants: { menu: 'თემის სტილები', normal: 'კლასიკური', fullDark: 'ღრმა შავი', chalkboard: 'Chalkboard' },
             density: { label: 'სიმჭიდროვე', compact: 'კომპაქტური', comfortable: 'კომფორტული', detailed: 'დეტალური' },
             permissions: 'ნებართვები',
@@ -9080,6 +9717,7 @@ License: BSD 3-Clause
             },
             install: 'Εγκατάσταση',
             themeToggle: 'Εναλλαγή θέματος',
+            frostDescription: 'Εφέ χιονιού',
             themeVariants: { menu: 'Στυλ θέματος', normal: 'Κλασικό', fullDark: 'Βαθύ μαύρο', chalkboard: 'Chalkboard' },
             density: { label: 'Πυκνότητα', compact: 'Συμπαγής', comfortable: 'Άνετη', detailed: 'Λεπτομερής' },
             permissions: 'Δικαιώματα',
@@ -9152,6 +9790,7 @@ License: BSD 3-Clause
             },
             install: 'התקנה',
             themeToggle: 'החלפת ערכת נושא',
+            frostDescription: 'אפקט שלג',
             themeVariants: { menu: 'סגנונות ערכת נושא', normal: 'קלאסי', fullDark: 'שחור עמוק', chalkboard: 'Chalkboard' },
             density: { label: 'צפיפות', compact: 'קומפקטית', comfortable: 'נוחה', detailed: 'מפורטת' },
             permissions: 'הרשאות',
@@ -9224,6 +9863,7 @@ License: BSD 3-Clause
             },
             install: 'Telepítés',
             themeToggle: 'Téma váltása',
+            frostDescription: 'Hóesés',
             themeVariants: { menu: 'Témastílusok', normal: 'Klasszikus', fullDark: 'Mélyfekete', chalkboard: 'Chalkboard' },
             density: { label: 'Sűrűség', compact: 'Kompakt', comfortable: 'Kényelmes', detailed: 'Részletes' },
             permissions: 'Engedélyek',
@@ -9296,6 +9936,7 @@ License: BSD 3-Clause
             },
             install: 'स्थापित करा',
             themeToggle: 'थीम बदला',
+            frostDescription: 'हिमवृष्टीचा प्रभाव',
             themeVariants: { menu: 'थीम शैली', normal: 'क्लासिक', fullDark: 'गडद काळा', chalkboard: 'Chalkboard' },
             density: { label: 'घनता', compact: 'संक्षिप्त', comfortable: 'आरामदायी', detailed: 'तपशीलवार' },
             permissions: 'परवानग्या',
@@ -9333,6 +9974,78 @@ License: BSD 3-Clause
             deleteAccount: 'खाते हटवा'
         },
 
+        'ne': {
+            editor: {
+                heading: "शीर्षक",
+                bold: "बाक्लो",
+                italic: "छड्के",
+                link: "लिङ्क",
+                image: "तस्बिर",
+                code: "कोड",
+                quote: "उद्धरण",
+                list: "सूची",
+                details: "विवरण",
+                mark: "हाइलाइट",
+                textColor: "पाठको रङ",
+                backgroundColor: "पृष्ठभूमिको रङ",
+                headingLevel: "शीर्षकको तह",
+                changeColor: "रङ छान्नुहोस्",
+                text: "पाठ",
+                description: "विवरण",
+                item: "वस्तु",
+                title: "शीर्षक",
+                content: "सामग्री"
+            },
+            controlPanelList: "सूचीमा देखाउनुहोस्",
+            controlPanelGrid: "ग्रिडमा देखाउनुहोस्",
+            dependencyNotice: {
+                message: "बाह्य स्रोत लोड गर्न सकिएन। केही सुविधा उपलब्ध नहुन सक्छन्, तर तपाईंले साइट प्रयोग गरिरहन सक्नुहुन्छ।",
+                close: "पृष्ठ फेरि लोड नभएसम्म बन्द गर्नुहोस्",
+                dismiss: "यो सन्देश फेरि नदेखाउनुहोस्",
+                report: "यो समस्याबारे रिपोर्ट गर्नुहोस्",
+                copy: "त्रुटि प्रतिलिपि गर्नुहोस्",
+                copied: "त्रुटिको विवरण प्रतिलिपि गरियो।",
+                copyFailed: "प्रतिलिपि गर्न सकिएन। तलको विवरण छानेर प्रतिलिपि गर्नुहोस्।",
+            },
+            install: 'स्थापना गर्नुहोस्',
+            themeToggle: 'थिम बदल्नुहोस्',
+            frostDescription: 'हिउँ पर्ने प्रभाव',
+            themeVariants: { menu: 'थिमका शैलीहरू', normal: 'क्लासिक', fullDark: 'पूर्ण गाढा', chalkboard: 'चकबोर्ड' },
+            density: { label: 'घनत्व', compact: 'सघन', comfortable: 'सहज', detailed: 'विस्तृत' },
+            permissions: 'अनुमतिहरू',
+            permissionsLoading: 'अनुमतिहरू लोड हुँदै छन्…',
+            permissionsUnavailable: 'अनुमतिसम्बन्धी मेटाडाटा उपलब्ध छैन।',
+            permissionsUndeclared: 'कुनै @grant अनुमति घोषणा गरिएको छैन।',
+            currentScripts: 'समावेश गरिएका स्क्रिप्टहरू',
+            emptyScripts: 'यो सूचीमा अझै कुनै स्क्रिप्ट छैन।',
+            removeScript: 'यो स्क्रिप्ट हटाउनुहोस्',
+            save: 'सुरक्षित गर्नुहोस्',
+            favoriteSetName: 'मनपर्नेहरू',
+            addToFavorites: 'मनपर्ने सूचीमा थप्नुहोस्',
+            removeFromFavorites: 'मनपर्ने सूचीबाट हटाउनुहोस्',
+            addPersonalNote: 'व्यक्तिगत टिपोट थप्नुहोस्',
+            editPersonalNote: 'व्यक्तिगत टिपोट सम्पादन गर्नुहोस्',
+            personalNoteLabel: 'व्यक्तिगत टिपोट',
+            personalNotePlaceholder: 'यो स्क्रिप्टका लागि व्यक्तिगत टिपोट लेख्नुहोस्…',
+            personalNoteSaved: 'सुरक्षित गरियो',
+            deleteNote: 'मेटाउनुहोस्',
+            done: 'सकियो',
+            showDetails: 'थप देखाउनुहोस्',
+            hideDetails: 'विवरण लुकाउनुहोस्',
+            loadingDetails: 'विस्तृत जानकारी लोड हुँदै छ…',
+            detailsLoadFailed: 'विस्तृत जानकारी लोड गर्न सकिएन।',
+            noDetailedInfo: 'थप विवरण उपलब्ध छैन।',
+            submitScript: 'स्क्रिप्ट प्रकाशित गर्नुहोस्',
+            submitStyle: 'शैली प्रकाशित गर्नुहोस्',
+            submitSet: 'नयाँ स्क्रिप्ट समूह',
+            webhookInfo: 'वेबहुक सेट अप गर्नुहोस्',
+            importScripts: 'स्क्रिप्टहरू आयात गर्नुहोस्',
+            editProfile: 'प्रोफाइल सम्पादन गर्नुहोस्',
+            editSignIn: 'साइन इन गर्ने विधिहरू सम्पादन गर्नुहोस्',
+            viewNotifications: 'सूचनाहरू हेर्नुहोस्',
+            notificationSettings: 'सूचनाका सेटिङहरू सम्पादन गर्नुहोस्',
+            deleteAccount: 'खाता मेटाउनुहोस्'
+        },
         'sr': {
             editor: {
                 heading: "Наслов",
@@ -9368,6 +10081,7 @@ License: BSD 3-Clause
             },
             install: 'Instaliraj',
             themeToggle: 'Promeni temu',
+            frostDescription: 'Efekat snega',
             themeVariants: { menu: 'Stilovi teme', normal: 'Klasična', fullDark: 'Duboka crna', chalkboard: 'Chalkboard' },
             density: { label: 'Gustina', compact: 'Kompaktno', comfortable: 'Udobno', detailed: 'Detaljno' },
             permissions: 'Дозволе',
@@ -9440,6 +10154,7 @@ License: BSD 3-Clause
             },
             install: 'Nainštalovať',
             themeToggle: 'Prepnúť tému',
+            frostDescription: 'Efekt sneženia',
             themeVariants: { menu: 'Štýly témy', normal: 'Klasický', fullDark: 'Hlboká čierna', chalkboard: 'Chalkboard' },
             density: { label: 'Hustota', compact: 'Kompaktná', comfortable: 'Pohodlná', detailed: 'Podrobná' },
             permissions: 'Povolenia',
@@ -9512,6 +10227,7 @@ License: BSD 3-Clause
             },
             install: 'قاچىلاش',
             themeToggle: 'تېمىنى ئالماشتۇرۇش',
+            frostDescription: 'قار يېغىش ئۈنۈمى',
             themeVariants: { menu: 'تېما ئۇسلۇبلىرى', normal: 'كلاسسىك', fullDark: 'قېنىق قارا', chalkboard: 'Chalkboard' },
             density: { label: 'زىچلىق', compact: 'ئىخچام', comfortable: 'راھەت', detailed: 'تەپسىلىي' },
             permissions: 'ئىجازەتلەر',
@@ -9584,6 +10300,7 @@ License: BSD 3-Clause
             },
             install: 'Встановити',
             themeToggle: 'Перемкнути тему',
+            frostDescription: 'Ефект снігу',
             themeVariants: { menu: 'Стилі теми', normal: 'Класична', fullDark: 'Глибокий чорний', chalkboard: 'Chalkboard' },
             density: { label: 'Щільність', compact: 'Компактна', comfortable: 'Зручна', detailed: 'Докладна' },
             permissions: 'Дозволи',
@@ -9656,6 +10373,7 @@ License: BSD 3-Clause
             },
             install: 'ติดตั้ง',
             themeToggle: 'สลับธีม',
+            frostDescription: 'เอฟเฟกต์หิมะ',
             themeVariants: { menu: 'รูปแบบธีม', normal: 'คลาสสิก', fullDark: 'ดำสนิท', chalkboard: 'Chalkboard' },
             density: { label: 'ความหนาแน่น', compact: 'กะทัดรัด', comfortable: 'สบาย', detailed: 'ละเอียด' },
             permissions: 'สิทธิ์',
@@ -9738,6 +10456,7 @@ License: BSD 3-Clause
         he: { wide: 'השתמש בתצוגה רחבה', normal: 'חזרה לרוחב רגיל', widthOptions: 'תצוגה רחבה', scriptPages: 'דפי סקריפטים', allPages: 'כל הדפים', includeHeader: 'כלול כותרת עליונה' },
         hu: { wide: 'Széles nézet használata', normal: 'Vissza a normál szélességhez', widthOptions: 'Széles nézet', scriptPages: 'Szkriptoldalak', allPages: 'Minden oldal', includeHeader: 'Fejléc belefoglalása' },
         mr: { wide: 'रुंद दृश्य वापरा', normal: 'सामान्य रुंदीवर परत जा', widthOptions: 'रुंद दृश्य', scriptPages: 'स्क्रिप्ट पाने', allPages: 'सर्व पृष्ठे', includeHeader: 'हेडर समाविष्ट करा' },
+        ne: { wide: 'फराकिलो दृश्य प्रयोग गर्नुहोस्', normal: 'सामान्य चौडाइमा फर्कनुहोस्', widthOptions: 'फराकिलो दृश्य', scriptPages: 'स्क्रिप्टका पृष्ठहरू', allPages: 'सबै पृष्ठहरू', includeHeader: 'हेडर समावेश गर्नुहोस्' },
         sr: { wide: 'Koristi široki prikaz', normal: 'Vrati normalnu širinu', widthOptions: 'Široki prikaz', scriptPages: 'Stranice skripti', allPages: 'Sve stranice', includeHeader: 'Uključi zaglavlje' },
         sk: { wide: 'Použiť široké zobrazenie', normal: 'Vrátiť normálnu šírku', widthOptions: 'Široké zobrazenie', scriptPages: 'Stránky skriptov', allPages: 'Všetky stránky', includeHeader: 'Zahrnúť hlavičku' },
         ug: { wide: 'كەڭ كۆرۈنۈشنى ئىشلىتىش', normal: 'نورمال كەڭلىككە قايتىش', widthOptions: 'كەڭ كۆرۈنۈش', scriptPages: 'قوليازما بەتلىرى', allPages: 'بارلىق بەتلەر', includeHeader: 'بەت بېشىنى ئۆز ئىچىگە ئال' },
@@ -9746,10 +10465,9 @@ License: BSD 3-Clause
     };
 
     const getUserNavI18n = (locale) => {
+        const primary = String(locale || '').split('-')[0];
         const exactLocale = USER_NAV_I18N[locale] || {};
-        const primaryLocale = USER_NAV_I18N[String(locale || '').split('-')[0]] || {};
-        const exactWideLayout = WIDE_LAYOUT_I18N[locale] || {};
-        const primaryWideLayout = WIDE_LAYOUT_I18N[String(locale || '').split('-')[0]] || {};
+        const primaryLocale = USER_NAV_I18N[primary] || {};
         return {
             ...USER_NAV_I18N.en,
             ...primaryLocale,
@@ -9758,8 +10476,8 @@ License: BSD 3-Clause
                 ...USER_NAV_I18N.en.density,
                 ...primaryLocale.density,
                 ...exactLocale.density,
-                ...primaryWideLayout,
-                ...exactWideLayout
+                ...WIDE_LAYOUT_I18N[primary],
+                ...WIDE_LAYOUT_I18N[locale]
             }
         };
     };
@@ -10055,7 +10773,7 @@ License: BSD 3-Clause
         let layout = 'list';
         try {
             if (localStorage.getItem(CONTROL_PANEL_LAYOUT_KEY) === 'grid') layout = 'grid';
-        } catch (error) { /* The view switch also works without storage. */ }
+        } catch { /* The view switch also works without storage. */ }
         const applyLayout = () => {
             const list = layout === 'list';
             panel.setAttribute('data-gfplus-control-layout', layout);
@@ -10072,7 +10790,7 @@ License: BSD 3-Clause
             applyLayout();
             try {
                 localStorage.setItem(CONTROL_PANEL_LAYOUT_KEY, layout);
-            } catch (error) { /* Keep the selected layout for the current page. */ }
+            } catch { /* Keep the selected layout for the current page. */ }
         });
         header.appendChild(button);
         applyLayout();
@@ -10629,6 +11347,7 @@ License: BSD 3-Clause
         he: ['הורדת תמונה', 'העתקת קישור לתמונה', 'העתקת תמונה', 'הפעולה הושלמה', 'לא ניתן להשלים את הפעולה', "לחצו לחיצה ארוכה על התמונה ובחרו העתקה."],
         hu: ['Kép letöltése', 'Kép hivatkozásának másolása', 'Kép másolása', 'Kész', 'A művelet nem sikerült', "Tartsd lenyomva a képet, majd válaszd a Másolás lehetőséget."],
         mr: ['प्रतिमा डाउनलोड करा', 'प्रतिमेची लिंक कॉपी करा', 'प्रतिमा कॉपी करा', 'कृती पूर्ण झाली', 'कृती पूर्ण करता आली नाही', "प्रतिमेवर दाबून ठेवा, मग कॉपी निवडा."],
+        ne: ['तस्बिर डाउनलोड गर्नुहोस्', 'तस्बिरको लिङ्क प्रतिलिपि गर्नुहोस्', 'तस्बिर प्रतिलिपि गर्नुहोस्', 'कार्य पूरा भयो', 'कार्य पूरा गर्न सकिएन', 'तस्बिर थिचिराख्नुहोस् र प्रतिलिपि गर्ने विकल्प छान्नुहोस्।'],
         sr: ['Preuzmi sliku', 'Kopiraj vezu do slike', 'Kopiraj sliku', 'Gotovo', 'Radnju nije bilo moguće dovršiti', "Dodirni i zadrži sliku, pa izaberi Kopiraj."],
         sk: ['Stiahnuť obrázok', 'Skopírovať odkaz na obrázok', 'Skopírovať obrázok', 'Hotovo', 'Akciu sa nepodarilo dokončiť', "Podržte prst na obrázku a vyberte Kopírovať."],
         ug: ['رەسىمنى چۈشۈرۈش', 'رەسىم ئۇلانمىسىنى كۆچۈرۈش', 'رەسىمنى كۆچۈرۈش', 'تاماملاندى', 'مەشغۇلات تاماملانمىدى', "رەسىمنى بېسىپ تۇرۇڭ، ئاندىن «كۆچۈرۈش»نى تاللاڭ."],
@@ -10740,7 +11459,7 @@ License: BSD 3-Clause
 
         const locale = getCurrentLocale();
         const [download, copyLink, copyImage, done, failed, holdToCopy] =
-            LIGHTBOX_ACTION_LABELS[locale] || LIGHTBOX_ACTION_LABELS[locale.split('-')[0]] || LIGHTBOX_ACTION_LABELS.en;
+            getTranslation(LIGHTBOX_ACTION_LABELS, locale);
         const toolbar = document.createElement('div');
         toolbar.className = 'gfplus-lightbox-actions';
         const feedback = document.createElement('span');
@@ -11990,6 +12709,7 @@ License: BSD 3-Clause
         "he": { loading: "טוען…", unavailable: "התצוגה המקדימה אינה זמינה", statsUnavailable: "הסטטיסטיקה אינה זמינה", joined: "הצטרפות", message: "שליחת הודעה", report: "דיווח על משתמש", scripts: "סקריפטים", total: "התקנות", daily: "ליום" },
         "hu": { loading: "Betöltés…", unavailable: "Az előnézet nem érhető el", statsUnavailable: "A statisztika nem érhető el", joined: "Csatlakozott", message: "Üzenet küldése", report: "Felhasználó jelentése", scripts: "Szkriptek", total: "Telepítések", daily: "Naponta" },
         "mr": { loading: "लोड होत आहे…", unavailable: "पूर्वावलोकन उपलब्ध नाही", statsUnavailable: "आकडेवारी उपलब्ध नाही", joined: "सामील झाले", message: "संदेश पाठवा", report: "वापरकर्त्याची तक्रार करा", scripts: "स्क्रिप्ट", total: "इंस्टॉल", daily: "दररोज" },
+        "ne": { loading: "लोड हुँदै छ…", unavailable: "पूर्वावलोकन उपलब्ध छैन", statsUnavailable: "तथ्याङ्क उपलब्ध छैन", joined: "सदस्य बनेको मिति", message: "सन्देश पठाउनुहोस्", report: "यो प्रयोगकर्ताबारे रिपोर्ट गर्नुहोस्", scripts: "स्क्रिप्टहरू", total: "स्थापना सङ्ख्या", daily: "दैनिक" },
         "sr": { loading: "Učitavanje…", unavailable: "Pregled nije dostupan", statsUnavailable: "Statistika nije dostupna", joined: "Član od", message: "Pošalji poruku", report: "Prijavi korisnika", scripts: "Skripte", total: "Instalacije", daily: "Dnevno" },
         "sk": { loading: "Načítava sa…", unavailable: "Náhľad nie je dostupný", statsUnavailable: "Štatistiky nie sú dostupné", joined: "Členom od", message: "Poslať správu", report: "Nahlásiť používateľa", scripts: "Skripty", total: "Inštalácie", daily: "Denne" },
         "ug": { loading: "يۈكلىنىۋاتىدۇ…", unavailable: "ئالدىن كۆرۈشنى ئىشلەتكىلى بولمايدۇ", statsUnavailable: "ستاتىستىكا يوق", joined: "قوشۇلغان ۋاقتى", message: "ئۇچۇر ئەۋەتىش", report: "ئىشلەتكۈچىنى پاش قىلىش", scripts: "قوليازمىلار", total: "قاچىلاش", daily: "ھەر كۈنى" },
@@ -12045,7 +12765,7 @@ License: BSD 3-Clause
         let placement = null;
         let suppressPreviewFocus = null;
         const locale = getCurrentLocale();
-        const labels = USER_PREVIEW_I18N[locale] || USER_PREVIEW_I18N[locale.split('-')[0]] || USER_PREVIEW_I18N.en;
+        const labels = getTranslation(USER_PREVIEW_I18N, locale);
         const getUser = (link) => {
             if (!link?.matches?.('a[href]') || link.closest('#nav-user-info .user-profile-link, #mobile-nav .user-profile-link, #gf-mobile-user-meta .user-profile-link')) return null;
             if (!link.matches('.user-link, [rel~="author"]') && !link.closest('dd.script-list-author, dd.script-show-author')) return null;
@@ -12271,6 +12991,7 @@ License: BSD 3-Clause
         }
 
         uiInitialized = true;
+        initFrostCalendar();
         initAdaptiveAccountFields();
         if (!HAS_BASE_THEME) {
             // Native navigation, code and forms remain usable. The theme control has
