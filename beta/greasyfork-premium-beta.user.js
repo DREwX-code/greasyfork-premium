@@ -101,7 +101,7 @@
 
 // @icon         https://raw.githubusercontent.com/DREwX-code/greasyfork-premium/refs/heads/main/assets/icon/logo-greasyfork-premium.png
 // @namespace    https://github.com/DREwX-code/greasyfork-premium
-// @version      1.4.3-beta.1
+// @version      1.4.3-beta.2
 // @author       Dℝ∃wX
 // @copyright    2026 DℝᴇwX
 // @license      Apache-2.0
@@ -113,6 +113,8 @@
 // @require      https://update.greasyfork.org/scripts/593322/2014220/GreasyFork%20Premium%20-%20Chalkboard%20Theme.js
 // @require      https://update.greasyfork.org/scripts/593320/2014179/GreasyFork%20Premium%20-%20Classic%20Theme.js
 // @require      https://update.greasyfork.org/scripts/593323/2014222/GreasyFork%20Premium%20-%20Full%20Dark%20Theme.js
+// @resource     gfAcorn https://cdn.jsdelivr.net/npm/acorn@8.19.2/dist/acorn.js#sha256=840268a5cb67a29a8a1e69db9fd1ed42bcb21f0ba9946c23e557c108247960dc
+// @grant        GM_getResourceText
 // @grant        unsafeWindow
 // @grant        GM_xmlhttpRequest
 // @connect      update.greasyfork.org
@@ -145,6 +147,10 @@ This project uses Highlight.js for syntax highlighting.
 Website: https://highlightjs.org/
 Source code: https://github.com/highlightjs/highlight.js
 License: BSD 3-Clause
+
+Acorn parses JavaScript syntax locally in the analysis worker.
+Source code: https://github.com/acornjs/acorn
+License: MIT
 
 ---
 */
@@ -784,13 +790,9 @@ License: BSD 3-Clause
             return;
         }
 
-        const link = event.target.closest('a[href]');
-        if (!link) {
-            return;
-        }
-
-        const href = link.getAttribute('href');
-        if (!href || href.startsWith('#') || href.startsWith('javascript:')) {
+        const link = event.target.closest?.('a[href]');
+        const href = link?.getAttribute('href')?.trim();
+        if (!href || href.startsWith('#')) {
             return;
         }
 
@@ -4630,14 +4632,36 @@ License: BSD 3-Clause
                     functions += (line.match(/\bfunction\s*\*?\s*[\w$]*\s*\(/g) || []).length;
                 }
                 let syntax = null;
-                if (!isStyle) { try { new Function(code); syntax = {valid:true}; } catch (error) { if (error instanceof SyntaxError) syntax = {valid:false, message:String(error.message)}; } }
+                if (!isStyle && self.acorn) {
+                    // Match the existing function-body grammar without compiling the submitted code.
+                    const source = `function () {\n${code}\n}`;
+                    try {
+                        const body = self.acorn.parseExpressionAt(source, 0, { ecmaVersion: 'latest' });
+                        if (body.end !== source.length) throw new SyntaxError("Unexpected token '}'");
+                        syntax = { valid: true };
+                    } catch (error) {
+                        if (error instanceof SyntaxError) {
+                            const message = error.message.replace(/ \((\d+):(\d+)\)$/, (_, line, column) =>
+                                ` (${Math.max(1, Number(line) - 1)}:${column})`);
+                            syntax = { valid: false, message };
+                        }
+                    }
+                }
                 self.postMessage({lineCount, bytes:new TextEncoder().encode(code).byteLength, functions, metadata, syntax});
             };
         };
         const analyzeCode = () => {
             if (worker) { worker.terminate(); worker=null; if (workerUrl) URL.revokeObjectURL(workerUrl); workerUrl=null; results.replaceChildren(); }
             try {
-                workerUrl=URL.createObjectURL(new Blob([`(${analyzeSource.toString()})();`],{type:'text/javascript'})); worker=new Worker(workerUrl);
+                let parser = '';
+                try {
+                    if (typeof GM_getResourceText === 'function') parser = GM_getResourceText('gfAcorn') || '';
+                } catch {
+                    // Keep statistics and metadata available if the parser is missing.
+                }
+                const workerSource = new Blob([parser, '\n;', `(${analyzeSource.toString()})();`], { type: 'text/javascript' });
+                workerUrl = URL.createObjectURL(workerSource);
+                worker = new Worker(workerUrl);
                 showError(t.working);
                 const finish=() => { worker?.terminate(); worker=null; URL.revokeObjectURL(workerUrl); workerUrl=null; };
                 worker.onerror=() => { finish(); showError(t.unavailable); };
@@ -6233,6 +6257,26 @@ License: BSD 3-Clause
 
         applyFavoriteIds(favoriteIds);
     };
+    const getInstallUrl = (value, scriptId) => {
+        if (!value) return null;
+        try {
+            const url = new URL(value, location.href);
+            if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
+            const path = url.pathname.match(/^\/scripts\/(\d+)(?:-[^/]+)?\/(?:code\/|\d+\/)?[^/]+\.(?:js|css)$/i);
+            if (!path || Number(path[1]) !== scriptId) return null;
+
+            const suffix = url.pathname + url.search + url.hash;
+            switch (url.hostname) {
+                case 'update.greasyfork.org': return 'https://update.greasyfork.org' + suffix;
+                case 'update.sleazyfork.org': return 'https://update.sleazyfork.org' + suffix;
+                case 'greasyfork.org': return 'https://greasyfork.org' + suffix;
+                case 'sleazyfork.org': return 'https://sleazyfork.org' + suffix;
+                default: return null;
+            }
+        } catch {
+            return null;
+        }
+    };
     const createScriptInstallButton = (codeUrl, locale) => {
         const installLabel = getUserNavI18n(locale).install || 'Install';
         const installButton = document.createElement('a');
@@ -7031,7 +7075,6 @@ License: BSD 3-Clause
             }
 
             const article = listItem.querySelector('article');
-            const codeUrl = listItem.getAttribute('data-code-url');
             const scriptLink = listItem.querySelector('a.script-link[href*="/scripts/"]');
             const scriptUrl = scriptLink?.href ? new URL(scriptLink.href, window.location.href).toString() : '';
             const scriptId = Number.parseInt(listItem.getAttribute('data-script-id') || '', 10);
@@ -7043,6 +7086,7 @@ License: BSD 3-Clause
             actions.className = 'gf-script-card-actions';
             let extraInfoPanel = null;
             const notePanel = createScriptNotePanel(locale, scriptId);
+            const codeUrl = getInstallUrl(listItem.getAttribute('data-code-url'), scriptId);
             if (codeUrl) {
                 actions.appendChild(createScriptInstallButton(codeUrl, locale));
             }
@@ -7082,7 +7126,7 @@ License: BSD 3-Clause
         const detailActionsTarget = getScriptDetailActionsContainer();
         if (detailActionsTarget && detailActionsTarget.getAttribute(SCRIPT_DETAIL_ACTIONS_ATTR) !== 'done') {
             const scriptId = getCurrentPageScriptId();
-            const codeUrl = getCurrentPageCodeUrl();
+            const codeUrl = getInstallUrl(getCurrentPageCodeUrl(), scriptId);
             const hasNativeInstallArea = Boolean(document.getElementById('install-area'));
             if (Number.isFinite(scriptId) && !detailActionsTarget.querySelector(`.gf-script-star-button[data-script-id="${scriptId}"]`)) {
                 const notePanel = createScriptNotePanel(locale, scriptId);
@@ -11786,9 +11830,8 @@ License: BSD 3-Clause
 
     const getPreviewableMarkupMode = (previewable) => {
         const markupName = previewable.getAttribute('data-markup-option-name') || '';
-        const escapedMarkupName = window.CSS?.escape ? window.CSS.escape(markupName) : markupName.replace(/"/g, '\\"');
         const checkedControl = markupName
-            ? document.querySelector(`input[name="${escapedMarkupName}"]:checked, select[name="${escapedMarkupName}"]`)
+            ? Array.from(document.getElementsByName(markupName)).find(control => control.matches('input:checked, select'))
             : null;
         const mode = String(checkedControl?.value || '').toLowerCase();
         return mode.includes('html') ? 'html' : 'markdown';
